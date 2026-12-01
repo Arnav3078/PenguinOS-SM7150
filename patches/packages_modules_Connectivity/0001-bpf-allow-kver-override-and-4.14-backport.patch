@@ -1,17 +1,13 @@
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: PenguinOS-SM7150 <actions@github.com>
-Date: Tue, 1 Dec 2026 00:00:00 +0000
-Subject: [PATCH] bpf: Allow overriding kernel version and accept 5.4 backport on A17
+From 314d660b30156ca5bce8f848f37eb319880eb55d Mon Sep 17 00:00:00 2001
+From: PenguinOS <ci@penguinos.local>
+Date: Wed, 2 Dec 2026 00:31:33 +0530
+Subject: [PATCH] bpf: Allow overriding kernel version and accept 5.4 backport
+ on A17
 
-1. Backport LineageOS ab21b78a ("bpf: Allow overriding kernel version")
-   so devices on 4.14 with bpf-5.4 backports can set ro.bpf.kver_override=5.4.186.
-2. Demote the 25Q4 (5.10) and 26Q4 (5.15) hard abort in NetBpfLoad.cpp to
-   warnings when the effective kernel version is at least 5.4.186 so
-   Android 17 does not trigger netbpfload reboot_on_failure bootloops.
 ---
- bpf/headers/include/bpf/KernelUtils.h |  6 +++++-
- bpf/loader/NetBpfLoad.cpp             | 10 ++++------
- 2 files changed, 9 insertions(+), 7 deletions(-)
+ bpf/headers/include/bpf/KernelUtils.h | 6 +++++-
+ bpf/loader/NetBpfLoad.cpp             | 6 ++----
+ 2 files changed, 7 insertions(+), 5 deletions(-)
 
 diff --git a/bpf/headers/include/bpf/KernelUtils.h b/bpf/headers/include/bpf/KernelUtils.h
 index add20c5..1ee34f0 100644
@@ -38,11 +34,10 @@ index add20c5..1ee34f0 100644
  }
  
 diff --git a/bpf/loader/NetBpfLoad.cpp b/bpf/loader/NetBpfLoad.cpp
-index 1111111..2222222 100644
+index 7ba3247..56bc80c 100644
 --- a/bpf/loader/NetBpfLoad.cpp
 +++ b/bpf/loader/NetBpfLoad.cpp
-@@ -1575,13 +1575,11 @@ static int doLoad(char** argv, char * const envp[]) {
- 
+@@ -1576,14 +1576,12 @@ static int doLoad(char** argv, char * const envp[]) {
      // 25Q4 bumps the kernel requirement up to 5.10
      // see also: //system/netd/tests/kernel_test.cpp TestKernel510
      if (isAtLeast25Q4 && !isAtLeastKernelVersion(5, 10)) {
@@ -60,4 +55,5 @@ index 1111111..2222222 100644
  
      // Technically already required by U, but only enforce on V+
 -- 
-2.43.0
+2.56.1.windows.1
+
