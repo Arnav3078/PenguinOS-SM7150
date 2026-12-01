@@ -1,0 +1,225 @@
+name: Build PenguinOS (Android 17) - Galaxy M51
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_type:
+        description: "Build variant (userdebug recommended for initial bring-up/logcat)"
+        type: choice
+        default: "userdebug"
+        options:
+          - userdebug
+          - user
+      runner_target:
+        description: "Runner type (ubuntu-latest uses aggressive disk pruning)"
+        type: choice
+        default: "ubuntu-latest"
+        options:
+          - ubuntu-latest
+          - self-hosted
+      disable_dexpreopt:
+        description: "Disable dexpreopt to save ~15 GB disk & ~60+ min build time"
+        type: boolean
+        default: true
+      dry_run_kati:
+        description: "Only run repo sync + patches + lunch + m nothing (verify config fast)"
+        type: boolean
+        default: false
+      publish_release:
+        description: "Upload output ZIP & images to a Draft GitHub Release (avoids 500MB artifact limit)"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ${{ inputs.runner_target }}
+    timeout-minutes: 360
+
+    steps:
+      - name: Checkout PenguinOS-SM7150
+        uses: actions/checkout@v4
+        with:
+          path: repo_config
+
+      - name: Maximize free disk space (ubuntu-latest)
+        if: ${{ inputs.runner_target == 'ubuntu-latest' }}
+        run: |
+          set -e
+          echo "=== Disk usage BEFORE cleanup ==="
+          df -h
+          sudo rm -rf \
+            /usr/share/dotnet \
+            /usr/local/lib/android \
+            /opt/ghc \
+            /usr/share/swift \
+            /usr/local/lib/node_modules \
+            /usr/local/share/powershell \
+            /opt/hostedtoolcache \
+            /usr/share/miniconda \
+            /usr/local/julia \
+            /usr/local/aws-cli \
+            /usr/local/share/chromium \
+            /var/cache/apt/archives/* || true
+          docker system prune -af --volumes >/dev/null 2>&1 || true
+          sudo apt-get clean || true
+          echo "=== Disk usage AFTER cleanup ==="
+          df -h
+
+      - name: Install AOSP & Kernel build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            bc bison build-essential curl flex g++-multilib gcc-multilib \
+            git git-lfs gnupg gperf imagemagick lib32ncurses-dev lib32z1-dev \
+            libelf-dev libncurses-dev libssl-dev libxml2 libxml2-utils lz4 \
+            patch pngcrush python3 python3-is-python3 rsync schedtool \
+            squashfs-tools unzip xsltproc yasm zip zlib1g-dev \
+            gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi
+          sudo apt-get clean
+          sudo rm -rf /var/lib/apt/lists/*
+
+      - name: Configure Git & repo tool
+        run: |
+          git config --global user.name "PenguinOS M51 CI"
+          git config --global user.email "actions@users.noreply.github.com"
+          git config --global color.ui false
+          git lfs install
+          mkdir -p "$HOME/.local/bin"
+          curl -fsSL https://storage.googleapis.com/git-repo-downloads/repo -o "$HOME/.local/bin/repo"
+          chmod a+x "$HOME/.local/bin/repo"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Choose optimal AOSP and OUT paths
+        id: paths
+        run: |
+          ROOT_AVAIL_KB=$(df -Pk / | awk 'NR==2 {print $4}')
+          MNT_AVAIL_KB=$(df -Pk /mnt | awk 'NR==2 {print $4}')
+          ROOT_DEV=$(df -P / | awk 'NR==2 {print $1}')
+          MNT_DEV=$(df -P /mnt | awk 'NR==2 {print $1}')
+
+          AOSP_DIR="$HOME/penguinos"
+          mkdir -p "$AOSP_DIR"
+
+          # If /mnt is a separate mount with >= 35 GB free, place OUT_DIR on /mnt
+          if [ "$MNT_DEV" != "$ROOT_DEV" ] && [ "$MNT_AVAIL_KB" -ge 36700160 ]; then
+            OUT_DIR="/mnt/aosp_out"
+            sudo mkdir -p "$OUT_DIR"
+            sudo chown "$(id -u):$(id -g)" "$OUT_DIR"
+          else
+            OUT_DIR="$AOSP_DIR/out"
+          fi
+
+          echo "aosp_dir=$AOSP_DIR" >> "$GITHUB_OUTPUT"
+          echo "out_dir=$OUT_DIR" >> "$GITHUB_OUTPUT"
+          echo "AOSP_DIR=$AOSP_DIR (root free: $((ROOT_AVAIL_KB/1048576)) GB)"
+          echo "OUT_DIR=$OUT_DIR (/mnt free: $((MNT_AVAIL_KB/1048576)) GB, separate_dev=$([ "$MNT_DEV" != "$ROOT_DEV" ] && echo yes || echo no))"
+
+      - name: Initialize & shallow-sync Project-PenguinOS (celerity) + M51 manifest
+        run: |
+          cd "${{ steps.paths.outputs.aosp_dir }}"
+          repo init -u https://github.com/Project-PenguinOS/manifest -b celerity -p linux --depth=1 --git-lfs
+          mkdir -p .repo/local_manifests
+          cp "$GITHUB_WORKSPACE/repo_config/local_manifests/m51.xml" .repo/local_manifests/m51.xml
+          xmllint --noout .repo/local_manifests/m51.xml
+
+          # Retry sync once on transient network hiccups
+          repo sync -c --no-tags --no-clone-bundle --optimized-fetch --force-sync -j"$(nproc)" || \
+            repo sync -c --no-tags --no-clone-bundle --optimized-fetch --force-sync -j4
+
+      - name: Copy device/samsung/m51, adapt a71-common, and apply bootloop patches
+        run: |
+          AOSP_DIR="${{ steps.paths.outputs.aosp_dir }}"
+          rm -rf "$AOSP_DIR/device/samsung/m51"
+          cp -r "$GITHUB_WORKSPACE/repo_config/device/samsung/m51" "$AOSP_DIR/device/samsung/m51"
+          bash "$GITHUB_WORKSPACE/repo_config/scripts/apply_patches.sh" "$AOSP_DIR"
+
+      - name: Prune .repo & unused prebuilts to reclaim disk space
+        if: ${{ inputs.runner_target == 'ubuntu-latest' }}
+        run: |
+          AOSP_DIR="${{ steps.paths.outputs.aosp_dir }}"
+          echo "=== Disk usage BEFORE .repo prune ==="
+          df -h
+          rm -rf "$AOSP_DIR/.repo"
+          find "$AOSP_DIR/prebuilts" -maxdepth 3 -type d -iname "*darwin*" -exec rm -rf {} + 2>/dev/null || true
+          rm -rf "$AOSP_DIR/cts" "$AOSP_DIR/vendor/gms" "$AOSP_DIR/vendor/google/pixel" 2>/dev/null || true
+          echo "=== Disk usage AFTER .repo prune ==="
+          df -h
+
+      - name: Configure zram + swapfile to prevent OOM during linking
+        if: ${{ inputs.runner_target == 'ubuntu-latest' }}
+        run: |
+          # Enable zram compressed swap first (zero disk cost)
+          sudo modprobe zram || true
+          if [ -e /sys/block/zram0/disksize ]; then
+            echo 8G | sudo tee /sys/block/zram0/disksize >/dev/null
+            sudo mkswap /dev/zram0
+            sudo swapon -p 100 /dev/zram0
+          fi
+
+          # Add disk swap on whichever partition is NOT tightest
+          MNT_AVAIL_KB=$(df -Pk /mnt | awk 'NR==2 {print $4}')
+          SWAP_PATH="/swapfile_aosp"
+          if [ "$MNT_AVAIL_KB" -ge 20971520 ]; then
+            SWAP_PATH="/mnt/swapfile_aosp"
+          fi
+          sudo fallocate -l 16G "$SWAP_PATH"
+          sudo chmod 600 "$SWAP_PATH"
+          sudo mkswap "$SWAP_PATH"
+          sudo swapon -p 10 "$SWAP_PATH"
+          free -h
+
+      - name: Verify Kati/Soong parsing (m nothing)
+        run: |
+          cd "${{ steps.paths.outputs.aosp_dir }}"
+          export OUT_DIR="${{ steps.paths.outputs.out_dir }}"
+          export TARGET_DISABLES_GMS=true
+          if [ "${{ inputs.disable_dexpreopt }}" = "true" ]; then
+            export WITH_DEXPREOPT=false
+            export DONT_DEXPREOPT_PREBUILTS=true
+          fi
+          set +u
+          source build/envsetup.sh
+          lunch "aospa_m51-${{ inputs.build_type }}"
+          m nothing
+
+      - name: Build Vanilla PenguinOS for Galaxy M51
+        if: ${{ !inputs.dry_run_kati }}
+        run: |
+          cd "${{ steps.paths.outputs.aosp_dir }}"
+          export OUT_DIR="${{ steps.paths.outputs.out_dir }}"
+          export TARGET_DISABLES_GMS=true
+          if [ "${{ inputs.disable_dexpreopt }}" = "true" ]; then
+            export WITH_DEXPREOPT=false
+            export DONT_DEXPREOPT_PREBUILTS=true
+          fi
+          ./rom-build.sh -l -t "${{ inputs.build_type }}" -j"$(nproc)" m51
+
+      - name: Stage output images and ROM package
+        if: ${{ !inputs.dry_run_kati }}
+        run: |
+          OUT_PROD="${{ steps.paths.outputs.out_dir }}/target/product/m51"
+          STAGE="$GITHUB_WORKSPACE/release_assets"
+          mkdir -p "$STAGE"
+          ls -lh "$OUT_PROD" || true
+          find "$OUT_PROD" -maxdepth 1 -type f -name "*.zip" ! -name "*target_files*" -exec cp -v {} "$STAGE/" \;
+          for img in boot.img dtbo.img vbmeta.img recovery.img; do
+            [ -f "$OUT_PROD/$img" ] && cp -v "$OUT_PROD/$img" "$STAGE/"
+          done
+          ls -lh "$STAGE"
+          df -h
+
+      - name: Create Draft GitHub Release with ROM & images
+        if: ${{ !inputs.dry_run_kati && inputs.publish_release == true }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="penguinos-a17-m51-${{ github.run_number }}"
+          gh release create "$TAG" \
+            --repo "${{ github.repository }}" \
+            "$GITHUB_WORKSPACE"/release_assets/* \
+            --draft \
+            --title "PenguinOS Android 17 (celerity) - Galaxy M51 (#${{ github.run_number }})" \
+            --notes "Automated Vanilla build for Samsung Galaxy M51 (m51). Variant: ${{ inputs.build_type }}. Flash with stock Android 12 bootloader/modem and format data on first install."

@@ -1,0 +1,131 @@
+name: Validate M51 Trees & Patches
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+    inputs:
+      build_kernel:
+        description: "Also compile standalone m51 Linux 4.14 kernel + dtbo.img"
+        type: boolean
+        default: false
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install validation tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libxml2-utils patch python3
+
+      - name: Validate local_manifests XML
+        run: |
+          xmllint --noout local_manifests/m51.xml
+
+      - name: Validate scripts and device tree structure
+        run: |
+          python3 -m py_compile scripts/adapt_a71_common.py scripts/verify_tree.py
+          bash -n scripts/apply_patches.sh
+          for f in \
+            device/samsung/m51/Android.bp \
+            device/samsung/m51/AndroidProducts.mk \
+            device/samsung/m51/aospa_m51.mk \
+            device/samsung/m51/BoardConfig.mk \
+            device/samsung/m51/device.mk \
+            device/samsung/m51/product.prop \
+            device/samsung/m51/vendor.prop; do
+            test -f "$f"
+          done
+          grep -q "TARGET_HAS_UDFPS := false" device/samsung/m51/BoardConfig.mk
+          grep -q "KERNEL_DEFCONFIG := m51_defconfig" device/samsung/m51/BoardConfig.mk
+          grep -q "ro.bpf.kver_override=5.4.186" device/samsung/m51/product.prop
+
+      - name: Test adapt_a71_common and patch application against upstream snapshots
+        run: |
+          TMP_AOSP="$(mktemp -d)"
+          mkdir -p \
+            "$TMP_AOSP/device/samsung/a71-common/sepolicy/vendor" \
+            "$TMP_AOSP/kernel/samsung/a71/arch/arm64/configs" \
+            "$TMP_AOSP/vendor/samsung/m51" \
+            "$TMP_AOSP/vendor/samsung/a71-common" \
+            "$TMP_AOSP/vendor/aospa/target/product" \
+            "$TMP_AOSP/vendor/aospa/target/board" \
+            "$TMP_AOSP/device/qcom/sepolicy_vndr/legacy-um" \
+            "$TMP_AOSP/hardware/samsung/nfc" \
+            "$TMP_AOSP/hardware/qcom-caf/sm8150/display" \
+            "$TMP_AOSP/hardware/qcom-caf/sm8150/audio" \
+            "$TMP_AOSP/hardware/qcom-caf/sm8150/media" \
+            "$TMP_AOSP/packages/modules/Connectivity/bpf/headers/include/bpf" \
+            "$TMP_AOSP/packages/modules/Connectivity/bpf/loader"
+
+          cp -r device/samsung/m51 "$TMP_AOSP/device/samsung/m51"
+          touch "$TMP_AOSP/kernel/samsung/a71/arch/arm64/configs/m51_defconfig"
+          touch "$TMP_AOSP/vendor/samsung/m51/m51-vendor.mk"
+          touch "$TMP_AOSP/vendor/samsung/a71-common/a71-common-vendor.mk"
+          touch "$TMP_AOSP/vendor/aospa/target/product/aospa-target.mk"
+          touch "$TMP_AOSP/vendor/aospa/target/board/BoardConfigAOSPA.mk"
+          touch "$TMP_AOSP/device/qcom/sepolicy_vndr/legacy-um/SEPolicy.mk"
+          touch "$TMP_AOSP/hardware/samsung/Android.bp"
+          touch "$TMP_AOSP/hardware/samsung/nfc/Android.bp"
+          touch "$TMP_AOSP/hardware/qcom-caf/sm8150/display/Android.bp"
+          touch "$TMP_AOSP/hardware/qcom-caf/sm8150/audio/Android.bp"
+          touch "$TMP_AOSP/hardware/qcom-caf/sm8150/media/Android.bp"
+
+          curl -fsSL https://raw.githubusercontent.com/LineageOS/android_device_samsung_a71-common/lineage-24.0/BoardConfigCommon.mk \
+            -o "$TMP_AOSP/device/samsung/a71-common/BoardConfigCommon.mk"
+          curl -fsSL https://raw.githubusercontent.com/LineageOS/android_device_samsung_a71-common/lineage-24.0/common.mk \
+            -o "$TMP_AOSP/device/samsung/a71-common/common.mk"
+          touch "$TMP_AOSP/device/samsung/a71-common/sepolicy/vendor/hal_lineage_livedisplay_qti.te"
+          touch "$TMP_AOSP/device/samsung/a71-common/sepolicy/vendor/hal_lineage_touch_default.te"
+
+          curl -fsSL https://raw.githubusercontent.com/Project-PenguinOS/packages_modules_Connectivity/celerity/bpf/headers/include/bpf/KernelUtils.h \
+            -o "$TMP_AOSP/packages/modules/Connectivity/bpf/headers/include/bpf/KernelUtils.h"
+          curl -fsSL https://raw.githubusercontent.com/Project-PenguinOS/packages_modules_Connectivity/celerity/bpf/loader/NetBpfLoad.cpp \
+            -o "$TMP_AOSP/packages/modules/Connectivity/bpf/loader/NetBpfLoad.cpp"
+
+          bash scripts/apply_patches.sh "$TMP_AOSP"
+          rm -rf "$TMP_AOSP"
+
+  kernel-smoke-build:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.build_kernel == true }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Install kernel build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            bc bison build-essential clang lld llvm curl flex \
+            gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi \
+            git libelf-dev libssl-dev cpio device-tree-compiler python3
+
+      - name: Shallow clone m51 kernel (lineage-24.0)
+        run: |
+          git clone --depth=1 -b lineage-24.0 https://github.com/LineageOS/android_kernel_samsung_a71.git kernel
+
+      - name: Compile m51_defconfig
+        run: |
+          cd kernel
+          mkdir -p out
+          make O=out ARCH=arm64 CC=clang LLVM=1 \
+            CROSS_COMPILE=aarch64-linux-gnu- \
+            CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
+            m51_defconfig
+          make -j"$(nproc)" O=out ARCH=arm64 CC=clang LLVM=1 \
+            CROSS_COMPILE=aarch64-linux-gnu- \
+            CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
+            Image.gz dtbs
+          ls -lh out/arch/arm64/boot/Image.gz
+
+      - name: Upload kernel smoke artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: m51-kernel-smoke
+          path: kernel/out/arch/arm64/boot/Image.gz
+          retention-days: 3

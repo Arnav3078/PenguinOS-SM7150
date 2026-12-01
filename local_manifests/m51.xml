@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<manifest>
+  <!-- =================================================================== -->
+  <!-- Removals for minimal Vanilla Galaxy M51 (arm64/arm, linux-x86 host) -->
+  <!-- Saves tens of GBs during repo sync on space-limited CI runners      -->
+  <!-- =================================================================== -->
+
+  <!-- GMS & Pixel exclusives (not needed for Vanilla build) -->
+  <remove-project name="PenguinOS/android_vendor_gms" />
+  <remove-project name="Project-PenguinOS/android_vendor_google_pixel" />
+
+  <!-- Non-ARM64/ARM WebView prebuilts -->
+  <remove-project name="LineageOS/android_external_chromium-webview_prebuilt_x86" />
+  <remove-project name="LineageOS/android_external_chromium-webview_prebuilt_x86_64" />
+
+  <!-- Huge CTS / Cuttlefish / Test suites unused for device ROM build -->
+  <remove-project name="platform/cts" />
+  <remove-project name="device/google/cuttlefish_vmm" />
+
+  <!-- Unneeded newer Qualcomm SoC device trees & ST NFC from vendor.xml -->
+  <remove-project name="platform/vendor/qcom/blair" />
+  <remove-project name="platform/vendor/qcom/kalama" />
+  <remove-project name="platform/vendor/qcom/lahaina" />
+  <remove-project name="platform/vendor/qcom/pineapple" />
+  <remove-project name="platform/vendor/qcom/sun" />
+  <remove-project name="platform/vendor/qcom/taro" />
+  <remove-project name="meta-qti-touch" />
+  <remove-project name="platform/vendor/st/opensource/driver" />
+  <remove-project name="platform/vendor/st/opensource/eSE-driver" />
+  <remove-project name="platform/vendor/st/opensource/halimpl" />
+  <remove-project name="platform/vendor/st/opensource/keymaster" />
+
+  <!-- =================================================================== -->
+  <!-- Samsung Galaxy M51 / A71-Common / SM7150 Dependencies               -->
+  <!-- =================================================================== -->
+  <remote name="themuppets" fetch="https://github.com/TheMuppets" />
+  <remote name="lineage" fetch="https://github.com/LineageOS" />
+  <remote name="a71devs" fetch="https://github.com/a71-devs" />
+
+  <!-- Common SM7150 (SDM730) Device Tree & 4.14 Kernel (Android 17 branch) -->
+  <project path="device/samsung/a71-common" name="android_device_samsung_a71-common" remote="lineage" revision="lineage-24.0" clone-depth="1" />
+  <project path="kernel/samsung/a71" name="android_kernel_samsung_a71" remote="lineage" revision="lineage-24.0" clone-depth="1" />
+
+  <!-- Samsung Hardware HALs & NFC -->
+  <project path="hardware/samsung" name="android_hardware_samsung" remote="lineage" revision="lineage-24.0" clone-depth="1" />
+  <project path="hardware/samsung/nfc" name="android_hardware_samsung_nfc" remote="lineage" revision="lineage-23.2" clone-depth="1" />
+
+  <!-- Vendor Blobs (Common + M51 Specific) -->
+  <project path="vendor/samsung/a71-common" name="proprietary_vendor_samsung_a71-common" remote="themuppets" revision="lineage-23.2" clone-depth="1" />
+  <project path="vendor/samsung/m51" name="android_vendor_samsung_m51" remote="a71devs" revision="lineage-23.0" clone-depth="1" />
+
+  <!-- Qualcomm SM8150/SM6150 CAF HALs & Legacy SEPolicy (msmsteppe) -->
+  <project path="hardware/qcom-caf/common" name="android_hardware_qcom-caf_common" remote="lineage" revision="lineage-24.0" clone-depth="1">
+    <linkfile src="os_pickup_qssi.bp" dest="hardware/qcom-caf/sm8150/Android.bp" />
+  </project>
+  <project path="hardware/qcom-caf/sm8150/audio" name="android_hardware_qcom_audio" remote="lineage" revision="lineage-24.0-caf-sm8150" clone-depth="1" />
+  <project path="hardware/qcom-caf/sm8150/display" name="android_hardware_qcom_display" remote="lineage" revision="lineage-24.0-caf-sm8150" clone-depth="1" />
+  <project path="hardware/qcom-caf/sm8150/media" name="android_hardware_qcom_media" remote="lineage" revision="lineage-24.0-caf-sm8150" clone-depth="1" />
+  <project path="device/qcom/sepolicy_vndr/legacy-um" name="android_device_qcom_sepolicy_vndr" remote="lineage" revision="lineage-24.0-legacy-um" clone-depth="1" />
+</manifest>

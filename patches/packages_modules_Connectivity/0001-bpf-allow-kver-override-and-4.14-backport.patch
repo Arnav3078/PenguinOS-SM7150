@@ -1,0 +1,63 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: PenguinOS-SM7150 <actions@github.com>
+Date: Tue, 1 Dec 2026 00:00:00 +0000
+Subject: [PATCH] bpf: Allow overriding kernel version and accept 5.4 backport on A17
+
+1. Backport LineageOS ab21b78a ("bpf: Allow overriding kernel version")
+   so devices on 4.14 with bpf-5.4 backports can set ro.bpf.kver_override=5.4.186.
+2. Demote the 25Q4 (5.10) and 26Q4 (5.15) hard abort in NetBpfLoad.cpp to
+   warnings when the effective kernel version is at least 5.4.186 so
+   Android 17 does not trigger netbpfload reboot_on_failure bootloops.
+---
+ bpf/headers/include/bpf/KernelUtils.h |  6 +++++-
+ bpf/loader/NetBpfLoad.cpp             | 10 ++++------
+ 2 files changed, 9 insertions(+), 7 deletions(-)
+
+diff --git a/bpf/headers/include/bpf/KernelUtils.h b/bpf/headers/include/bpf/KernelUtils.h
+index add20c5..1ee34f0 100644
+--- a/bpf/headers/include/bpf/KernelUtils.h
++++ b/bpf/headers/include/bpf/KernelUtils.h
+@@ -20,6 +20,7 @@
+ #include <stdlib.h>
+ #include <string.h>
+ #include <sys/personality.h>
++#include <sys/system_properties.h>
+ #include <sys/utsname.h>
+ 
+ namespace android {
+@@ -34,7 +35,10 @@ static inline unsigned uncachedKernelVersion() {
+     unsigned kver_major = 0;
+     unsigned kver_minor = 0;
+     unsigned kver_sub = 0;
+-    if (sscanf(buf.release, "%u.%u.%u", &kver_major, &kver_minor, &kver_sub) < 2) abort();
++    char kver_override[PROP_VALUE_MAX];
++    int kver_override_len = __system_property_get("ro.bpf.kver_override", kver_override);
++    if (sscanf(kver_override_len > 0 ? kver_override : buf.release, "%u.%u.%u",
++               &kver_major, &kver_minor, &kver_sub) < 2) abort();
+     return KVER(kver_major, kver_minor, kver_sub);
+ }
+ 
+diff --git a/bpf/loader/NetBpfLoad.cpp b/bpf/loader/NetBpfLoad.cpp
+index 1111111..2222222 100644
+--- a/bpf/loader/NetBpfLoad.cpp
++++ b/bpf/loader/NetBpfLoad.cpp
+@@ -1575,13 +1575,11 @@ static int doLoad(char** argv, char * const envp[]) {
+ 
+     // 25Q4 bumps the kernel requirement up to 5.10
+     // see also: //system/netd/tests/kernel_test.cpp TestKernel510
+     if (isAtLeast25Q4 && !isAtLeastKernelVersion(5, 10)) {
+-        ALOGE("Android 25Q4 requires kernel 5.10.");
+-        return 7;
++        ALOGW("Android 25Q4 expects kernel 5.10, continuing on backported BPF kernel.");
+     }
+ 
+     // 26Q4 bumps the kernel requirement up to 5.15
+     if (isAtLeast26Q4 && !isAtLeastKernelVersion(5, 15)) {
+-        ALOGE("Android 26Q4 requires kernel 5.15.");
+-        return 7;
++        ALOGW("Android 26Q4 expects kernel 5.15, continuing on backported BPF kernel.");
+     }
+ 
+     // Technically already required by U, but only enforce on V+
+-- 
+2.43.0

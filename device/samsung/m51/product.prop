@@ -1,0 +1,2 @@
+# eBPF kernel version override for 4.14 kernel with 5.4 BPF backports
+ro.bpf.kver_override=5.4.186

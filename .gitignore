@@ -1,0 +1,11 @@
+.DS_Store
+*.swp
+*.swo
+*~
+__pycache__/
+*.pyc
+out/
+.repo/
+*.zip
+*.img
+*.log
