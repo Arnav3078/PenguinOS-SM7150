@@ -11,10 +11,11 @@ on:
           - userdebug
           - user
       runner_target:
-        description: "Runner type (ubuntu-latest uses aggressive disk pruning)"
+        description: "Runner type (ubuntu-24.04 recommended; hosted runners use aggressive disk pruning)"
         type: choice
-        default: "ubuntu-latest"
+        default: "ubuntu-24.04"
         options:
+          - ubuntu-24.04
           - ubuntu-latest
           - self-hosted
       disable_dexpreopt:
@@ -44,8 +45,8 @@ jobs:
         with:
           path: repo_config
 
-      - name: Maximize free disk space (ubuntu-latest)
-        if: ${{ inputs.runner_target == 'ubuntu-latest' }}
+      - name: Maximize free disk space (GitHub-hosted runner)
+        if: ${{ inputs.runner_target != 'self-hosted' }}
         run: |
           set -e
           echo "=== Disk usage BEFORE cleanup ==="
@@ -74,8 +75,8 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             bc bison build-essential curl flex g++-multilib gcc-multilib \
             git git-lfs gnupg gperf imagemagick lib32ncurses-dev lib32z1-dev \
-            libelf-dev libncurses-dev libssl-dev libxml2 libxml2-utils lz4 \
-            patch pngcrush python3 python3-is-python3 rsync schedtool \
+            libelf-dev libncurses-dev libssl-dev libxml2-utils lz4 \
+            patch pngcrush python3 python-is-python3 rsync schedtool \
             squashfs-tools unzip xsltproc yasm zip zlib1g-dev \
             gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi
           sudo apt-get clean
@@ -137,7 +138,7 @@ jobs:
           bash "$GITHUB_WORKSPACE/repo_config/scripts/apply_patches.sh" "$AOSP_DIR"
 
       - name: Prune .repo & unused prebuilts to reclaim disk space
-        if: ${{ inputs.runner_target == 'ubuntu-latest' }}
+        if: ${{ inputs.runner_target != 'self-hosted' }}
         run: |
           AOSP_DIR="${{ steps.paths.outputs.aosp_dir }}"
           echo "=== Disk usage BEFORE .repo prune ==="
@@ -149,7 +150,7 @@ jobs:
           df -h
 
       - name: Configure zram + swapfile to prevent OOM during linking
-        if: ${{ inputs.runner_target == 'ubuntu-latest' }}
+        if: ${{ inputs.runner_target != 'self-hosted' }}
         run: |
           # Enable zram compressed swap first (zero disk cost)
           sudo modprobe zram || true
