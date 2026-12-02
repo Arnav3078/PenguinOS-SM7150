@@ -185,9 +185,27 @@ def adapt_qcom_caf_common(aosp_root: Path) -> None:
         kernel_bp.write_text(kernel_androidbp.read_text(encoding="utf-8"), encoding="utf-8", newline="\n")
         print(f"Activated {kernel_bp} from {kernel_androidbp}")
 
+    # Dereference relative symlinks under include/uapi & arch/*/include/uapi (e.g. ion.h, msm_ion.h)
+    # so Soong sbox stages actual header contents rather than dangling symlinks.
+    kernel_resolved = kernel_dir.resolve()
+    for uapi_dir in (
+        kernel_resolved / "include" / "uapi",
+        kernel_resolved / "arch" / "arm" / "include" / "uapi",
+        kernel_resolved / "arch" / "arm64" / "include" / "uapi",
+    ):
+        if not uapi_dir.is_dir():
+            continue
+        for hdr in uapi_dir.rglob("*.h"):
+            if hdr.is_symlink():
+                target = hdr.resolve()
+                if target.is_file():
+                    content = target.read_bytes()
+                    hdr.unlink()
+                    hdr.write_bytes(content)
+                    print(f"Dereferenced UAPI symlink {hdr}")
+
     # Sync gen_headers_{arm,arm64}.bp with LostPrime kernel UAPI headers (BPF/WireGuard/close_range)
     # and include "unifdef" in genrule tools so Android 17 sbox mounts ./tools/out/bin/unifdef.
-    kernel_resolved = kernel_dir.resolve()
     kernel_headers_py = kernel_resolved / "kernel_headers.py"
     asm_generic_kbuild = kernel_resolved / "include" / "uapi" / "asm-generic" / "Kbuild.asm"
     if kernel_headers_py.exists():
