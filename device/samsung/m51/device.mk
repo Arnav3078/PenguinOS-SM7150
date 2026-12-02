@@ -43,5 +43,8 @@ PRODUCT_SOONG_NAMESPACES += \
 # Linux 4.14 RmNet data netlink API for stock QCOM blobs (adpl, etc.)
 $(call soong_config_set_bool,rmnetctl,old_rmnet_data,true)
 
+# Android 17 drops Linux 4.14 from framework kernel FCMs; keep HAL VINTF enforcement active
+PRODUCT_OTA_ENFORCE_VINTF_KERNEL_REQUIREMENTS := false
+
 # Get non-open-source specific aspects
 $(call inherit-product, vendor/samsung/m51/m51-vendor.mk)

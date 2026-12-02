@@ -124,6 +124,19 @@ def adapt_common_mk(path: Path) -> None:
     path.write_text(text, encoding="utf-8", newline="\n")
     print(f"Adapted {path}")
 
+    manifest_xml = path.parent / "manifest.xml"
+    if manifest_xml.exists():
+        m_text = manifest_xml.read_text(encoding="utf-8")
+        m_cleaned = re.sub(
+            r'\n?\s*<hal[^>]*>\s*<name>vendor\.lineage\.(?:livedisplay|touch)</name>.*?</hal>',
+            "",
+            m_text,
+            flags=re.DOTALL,
+        )
+        if m_cleaned != m_text:
+            manifest_xml.write_text(m_cleaned, encoding="utf-8", newline="\n")
+            print(f"Removed unused Lineage HALs from {manifest_xml}")
+
 
 def adapt_sepolicy(common_dir: Path) -> None:
     vendor_se = common_dir / "sepolicy" / "vendor"
