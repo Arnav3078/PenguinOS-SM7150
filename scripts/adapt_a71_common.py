@@ -752,6 +752,20 @@ def adapt_deprecated_ota(aosp_root: Path) -> None:
     install_cpp.write_text(content.replace(inc, helper, 1), encoding="utf-8", newline="\n")
     print(f"Inlined ExtractPackageRecursive & dirUnlinkHierarchy in {install_cpp}")
 
+    # Prevent vendor_flash_recovery from ever overwriting TWRP/custom recovery on boot
+    flash_rc = ota_dir / "applypatch" / "vendor_flash_recovery.rc"
+    if flash_rc.exists():
+        rc_text = flash_rc.read_text(encoding="utf-8")
+        cleaned_rc = re.sub(
+            r"^on property:persist\.vendor\.recovery_update=true\n\s+start vendor_flash_recovery\n?",
+            "# Disabled to preserve custom recovery (TWRP)\n",
+            rc_text,
+            flags=re.MULTILINE,
+        )
+        if cleaned_rc != rc_text:
+            flash_rc.write_text(cleaned_rc, encoding="utf-8", newline="\n")
+            print(f"Disabled auto recovery overwrite trigger in {flash_rc}")
+
 
 def main() -> int:
     parser = argparse.ArgumentParser()

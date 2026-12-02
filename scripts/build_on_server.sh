@@ -90,7 +90,7 @@ if [ -d "/var/www/html" ]; then
     if [ -w "$WEB_DIR" ]; then
         echo "=== Publishing ROM & images to $WEB_DIR ==="
         find "$OUT_PROD" -maxdepth 1 -type f -name "*.zip" ! -name "*target_files*" -exec cp -v {} "$WEB_DIR/" \;
-        for img in boot.img dtbo.img vbmeta.img recovery.img; do
+        for img in boot.img dtbo.img vbmeta.img; do
             [ -f "$OUT_PROD/$img" ] && cp -v "$OUT_PROD/$img" "$WEB_DIR/"
         done
         ls -lh "$WEB_DIR"
