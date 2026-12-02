@@ -39,6 +39,7 @@ PRODUCT_PACKAGES += \
 PRODUCT_SOONG_NAMESPACES += \
     $(DEVICE_PATH) \
     hardware/qcom/wlan/qcwcn/wpa_supplicant_8_lib \
+    vendor/qcom/opensource/display \
 
 # Get non-open-source specific aspects
 $(call inherit-product, vendor/samsung/m51/m51-vendor.mk)

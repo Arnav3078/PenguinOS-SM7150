@@ -34,6 +34,7 @@
   <project path="vendor/samsung/m51" name="android_vendor_samsung_m51" remote="a71devs" revision="lineage-23.0" clone-depth="1" />
 
   <!-- Qualcomm SM8150/SM6150 CAF HALs & Legacy SEPolicy (msmsteppe) -->
+  <project path="vendor/qcom/opensource/display" name="android_vendor_qcom_opensource_display" remote="lineage" revision="lineage-24.0" clone-depth="1" />
   <project path="hardware/qcom-caf/common" name="android_hardware_qcom-caf_common" remote="lineage" revision="lineage-24.0" clone-depth="1">
     <linkfile src="os_pickup_qssi.bp" dest="hardware/qcom-caf/sm8150/Android.bp" />
   </project>
