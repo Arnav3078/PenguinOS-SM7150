@@ -13,22 +13,16 @@
   <remove-project name="LineageOS/android_external_chromium-webview_prebuilt_x86" />
   <remove-project name="LineageOS/android_external_chromium-webview_prebuilt_x86_64" />
 
-  <!-- Huge CTS / Cuttlefish / Test suites unused for device ROM build -->
+  <!-- Huge CTS / Cuttlefish / Emulator suites unused for device ROM build -->
   <remove-project name="platform/cts" />
+  <remove-project name="device/google/cuttlefish" />
+  <remove-project name="device/google/cuttlefish_prebuilts" />
   <remove-project name="device/google/cuttlefish_vmm" />
+  <remove-project name="platform/prebuilts/android-emulator" />
 
-  <!-- Unneeded newer Qualcomm SoC device trees & ST NFC from vendor.xml -->
-  <remove-project name="platform/vendor/qcom/blair" />
-  <remove-project name="platform/vendor/qcom/kalama" />
-  <remove-project name="platform/vendor/qcom/lahaina" />
-  <remove-project name="platform/vendor/qcom/pineapple" />
-  <remove-project name="platform/vendor/qcom/sun" />
-  <remove-project name="platform/vendor/qcom/taro" />
-  <remove-project name="meta-qti-touch" />
-  <remove-project name="platform/vendor/st/opensource/driver" />
-  <remove-project name="platform/vendor/st/opensource/eSE-driver" />
-  <remove-project name="platform/vendor/st/opensource/halimpl" />
-  <remove-project name="platform/vendor/st/opensource/keymaster" />
+  <!-- Replace AOSP NFC & AOSPA sepolicy_vndr with Samsung/legacy-um (msmsteppe) -->
+  <remove-project name="platform/hardware/samsung/nfc" />
+  <remove-project name="Project-PenguinOS/device_qcom_sepolicy_vndr" />
 
   <!-- =================================================================== -->
   <!-- Samsung Galaxy M51 / A71-Common / SM7150 Dependencies               -->
