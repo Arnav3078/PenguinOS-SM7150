@@ -71,12 +71,15 @@ def adapt_common_mk(path: Path) -> None:
     # Remove overlay-lineage (references lineage-sdk unavailable in AOSPA/PenguinOS)
     text = text.replace("    $(COMMON_PATH)/overlay-lineage \\\n", "")
 
-    # Remove Lineage-specific AIDL services absent in PenguinOS (keep vendor.lineage.health-service.default)
-    text = text.replace("    vendor.lineage.livedisplay-service.samsung-qcom \\\n", "")
-    text = text.replace("    vendor.lineage.touch-service.samsung \\\n", "")
-
-    # Replace pixel-libperfmgr PowerHAL (hardware/google/pixel not in PenguinOS) with QCOM PowerHAL
-    text = text.replace("    android.hardware.power-service.pixel-libperfmgr \\\n", "")
+    # Remove Lineage-specific AIDL services & SDK-dependent apps absent in PenguinOS
+    for pkg_line in (
+        "    vendor.lineage.livedisplay-service.samsung-qcom \\\n",
+        "    vendor.lineage.touch-service.samsung \\\n",
+        "    AdvancedDisplay \\\n",
+        "    SamsungDoze \\\n",
+        "    android.hardware.power-service.pixel-libperfmgr \\\n",
+    ):
+        text = text.replace(pkg_line, "")
 
     # Remove duplicate telephony modules already declared in vendor/aospa/target/product/aospa-target.mk
     for dup_pkg in (
@@ -114,6 +117,28 @@ def adapt_sepolicy(common_dir: Path) -> None:
         if te_path.exists():
             te_path.unlink()
             print(f"Removed incompatible sepolicy file {te_path}")
+
+    # Strip references to deleted hal_lineage_livedisplay_qti / hal_lineage_touch_default types
+    health_te = vendor_se / "hal_lineage_health_default.te"
+    if health_te.exists():
+        text = health_te.read_text(encoding="utf-8")
+        cleaned = re.sub(r"^allow hal_lineage_touch_default .*\n", "", text, flags=re.MULTILINE)
+        if cleaned != text:
+            health_te.write_text(cleaned, encoding="utf-8", newline="\n")
+            print(f"Cleaned hal_lineage_touch_default rules from {health_te}")
+
+    fc_path = vendor_se / "file_contexts"
+    if fc_path.exists():
+        text = fc_path.read_text(encoding="utf-8")
+        cleaned = re.sub(
+            r"^.*hal_lineage_(?:livedisplay_qti|touch_default)_exec.*\n",
+            "",
+            text,
+            flags=re.MULTILINE,
+        )
+        if cleaned != text:
+            fc_path.write_text(cleaned, encoding="utf-8", newline="\n")
+            print(f"Cleaned removed Lineage HAL file_contexts in {fc_path}")
 
 
 def ensure_qcom_display_namespace(aosp_root: Path) -> None:
@@ -232,11 +257,16 @@ def adapt_soong_namespaces(aosp_root: Path) -> None:
             bp_path.write_text(updated, encoding="utf-8", newline="\n")
             print(f"Cleaned namespace imports in {bp_path}")
 
-    # hardware/samsung/aidl/usb/gadget depends on hardware/google/pixel/usb (unused by M51)
-    pixel_usb_gadget_bp = aosp_root / "hardware" / "samsung" / "aidl" / "usb" / "gadget" / "Android.bp"
-    if pixel_usb_gadget_bp.exists():
-        pixel_usb_gadget_bp.unlink()
-        print(f"Removed unused {pixel_usb_gadget_bp}")
+    # Remove unused hardware/samsung modules whose Lineage/Pixel dependencies are absent in PenguinOS
+    unused_hw_samsung_bps = (
+        aosp_root / "hardware" / "samsung" / "aidl" / "usb" / "gadget" / "Android.bp",
+        aosp_root / "hardware" / "samsung" / "packages" / "AdvancedDisplay" / "Android.bp",
+        aosp_root / "hardware" / "samsung" / "packages" / "Doze" / "Android.bp",
+    )
+    for bp_file in unused_hw_samsung_bps:
+        if bp_file.exists():
+            bp_file.unlink()
+            print(f"Removed unused {bp_file}")
 
     # Drop prebuilt vendor.qti.hardware.fm@1.0 in vendor/samsung/a71-common (collides with AOSPA hidl_interface)
     vendor_common_bp = aosp_root / "vendor" / "samsung" / "a71-common" / "Android.bp"
