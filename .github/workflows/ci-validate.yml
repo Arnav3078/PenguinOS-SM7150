@@ -74,7 +74,7 @@ jobs:
           touch "$TMP_AOSP/hardware/samsung/Android.bp"
           touch "$TMP_AOSP/hardware/samsung/nfc/Android.bp"
           touch "$TMP_AOSP/hardware/qcom-caf/sm8150/display/Android.bp"
-          touch "$TMP_AOSP/hardware/qcom-caf/sm8150/audio/hal/Android.mk"
+          touch "$TMP_AOSP/hardware/qcom-caf/sm8150/audio/hal/Android.bp"
           touch "$TMP_AOSP/hardware/qcom-caf/sm8150/media/product.mk"
 
           curl -fsSL https://raw.githubusercontent.com/LineageOS/android_device_samsung_a71-common/lineage-24.0/BoardConfigCommon.mk \
