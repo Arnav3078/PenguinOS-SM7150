@@ -1,13 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <manifest>
   <!-- =================================================================== -->
-  <!-- Removals for minimal Vanilla Galaxy M51 (arm64/arm, linux-x86 host) -->
-  <!-- Saves tens of GBs during repo sync on space-limited CI runners      -->
+  <!-- Removals for Galaxy M51 (arm64/arm, linux-x86 host)                 -->
   <!-- =================================================================== -->
-
-  <!-- GMS & Pixel exclusives (not needed for Vanilla build) -->
-  <remove-project name="PenguinOS/android_vendor_gms" />
-  <remove-project name="Project-PenguinOS/android_vendor_google_pixel" />
 
   <!-- Replace AOSP NFC & AOSPA sepolicy_vndr with Samsung/legacy-um (msmsteppe) -->
   <remove-project name="platform/hardware/samsung/nfc" />

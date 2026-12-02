@@ -2,10 +2,11 @@
 set -euo pipefail
 
 # One-shot build script for dedicated x86_64 ROM build servers (e.g., ServerHive)
-# Usage: bash scripts/build_on_server.sh [userdebug|user] [skip_sync=0|1]
+# Usage: bash scripts/build_on_server.sh [userdebug|user] [skip_sync=0|1] [gms=1|0]
 
 BUILD_TYPE="${1:-userdebug}"
 SKIP_SYNC="${2:-0}"
+BUILD_GMS="${3:-${BUILD_GMS:-1}}"
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 AOSP_DIR="${AOSP_DIR:-$HOME/penguinos}"
@@ -74,14 +75,22 @@ if command -v ccache >/dev/null 2>&1; then
 fi
 
 echo "=== Verifying Kati/Soong parsing (m nothing) ==="
-export TARGET_DISABLES_GMS=true
+if [ "$BUILD_GMS" = "1" ]; then
+    export TARGET_DISABLES_GMS=false
+    GMS_FLAG="-g"
+    GMS_LABEL="Full GMS/GApps"
+else
+    export TARGET_DISABLES_GMS=true
+    GMS_FLAG="-l"
+    GMS_LABEL="Vanilla"
+fi
 set +u
 source build/envsetup.sh
 lunch "aospa_m51-${BUILD_TYPE}"
 m nothing
 
-echo "=== Building Vanilla PenguinOS A17 for Galaxy M51 ($BUILD_TYPE) ==="
-./rom-build.sh -l -t "$BUILD_TYPE" -j"$JOBS" m51
+echo "=== Building $GMS_LABEL PenguinOS A17 for Galaxy M51 ($BUILD_TYPE) ==="
+./rom-build.sh "$GMS_FLAG" -t "$BUILD_TYPE" -j"$JOBS" m51
 
 OUT_PROD="$AOSP_DIR/out/target/product/m51"
 WEB_DIR="/var/www/html/$USER/penguinos-m51"

@@ -4,8 +4,8 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 
-# Build Vanilla PenguinOS (disable GMS) by default to save storage/partition space
-TARGET_DISABLES_GMS ?= true
+# Build PenguinOS with full GMS (GApps) by default; pass -l to rom-build.sh for Vanilla
+TARGET_DISABLES_GMS ?= false
 
 # Inherit from m51 device
 $(call inherit-product, device/samsung/m51/device.mk)
