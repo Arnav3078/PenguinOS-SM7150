@@ -44,13 +44,12 @@ def adapt_board_config_common(path: Path) -> None:
     # Remove deprecated/removed BOARD_VNDK_VERSION on Android 17
     text = text.replace("BOARD_VNDK_VERSION := current\n", "# BOARD_VNDK_VERSION removed in Android 17\n")
 
-    # Point SEPolicy.mk to LineageOS legacy-um (which contains msmsteppe) + QCOM common sepolicy
+    # Point SEPolicy.mk to LineageOS legacy-um (which contains msmsteppe);
+    # drop device/qcom/common/sepolicy/SEPolicy.mk which duplicates legacy-um types.
+    text = text.replace("include device/qcom/common/sepolicy/SEPolicy.mk\n", "")
     old_sepolicy = "include device/qcom/sepolicy_vndr/SEPolicy.mk"
-    new_sepolicy = (
-        "include device/qcom/sepolicy_vndr/legacy-um/SEPolicy.mk\n"
-        "include device/qcom/common/sepolicy/SEPolicy.mk"
-    )
-    if "device/qcom/sepolicy_vndr/legacy-um/SEPolicy.mk" not in text:
+    new_sepolicy = "include device/qcom/sepolicy_vndr/legacy-um/SEPolicy.mk"
+    if new_sepolicy not in text:
         text = replace_once(text, old_sepolicy, new_sepolicy, "legacy-um SEPolicy.mk")
 
     # Guard hardware/qcom-caf/common compatibility matrices if absent
