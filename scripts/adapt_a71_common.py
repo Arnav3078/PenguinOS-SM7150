@@ -259,6 +259,9 @@ def adapt_soong_namespaces(aosp_root: Path) -> None:
 
     # Remove unused hardware/samsung modules whose Lineage/Pixel dependencies are absent in PenguinOS
     unused_hw_samsung_bps = (
+        aosp_root / "hardware" / "samsung" / "aidl" / "livedisplay" / "Android.bp",
+        aosp_root / "hardware" / "samsung" / "aidl" / "powershare" / "Android.bp",
+        aosp_root / "hardware" / "samsung" / "aidl" / "touch" / "Android.bp",
         aosp_root / "hardware" / "samsung" / "aidl" / "usb" / "gadget" / "Android.bp",
         aosp_root / "hardware" / "samsung" / "packages" / "AdvancedDisplay" / "Android.bp",
         aosp_root / "hardware" / "samsung" / "packages" / "Doze" / "Android.bp",
