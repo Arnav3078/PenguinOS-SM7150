@@ -193,22 +193,30 @@ def adapt_qcom_caf_common(aosp_root: Path) -> None:
             unifdef_c.write_text(updated, encoding="utf-8", newline="\n")
             print(f"Fixed C23 'constexpr' keyword collision in {unifdef_c}")
 
-    # Disable uninitialized KernelSU submodule hooks so non-KSU defconfig & Kbuild succeed cleanly
-    drivers_kconfig = kernel_dir / "drivers" / "Kconfig"
-    if drivers_kconfig.exists():
-        text = drivers_kconfig.read_text(encoding="utf-8")
-        updated = text.replace('source "drivers/kernelsu/Kconfig"\n', '# source "drivers/kernelsu/Kconfig"\n')
-        if updated != text:
-            drivers_kconfig.write_text(updated, encoding="utf-8", newline="\n")
-            print(f"Disabled missing KernelSU Kconfig in {drivers_kconfig}")
+    # Disable uninitialized KernelSU & NoMount submodule hooks so defconfig & Kbuild succeed cleanly
+    for kconfig_rel, source_entry in (
+        ("drivers/Kconfig", 'source "drivers/kernelsu/Kconfig"'),
+        ("fs/Kconfig", 'source "fs/nomount/Kconfig"'),
+    ):
+        kconfig_path = kernel_dir / kconfig_rel
+        if kconfig_path.exists():
+            text = kconfig_path.read_text(encoding="utf-8")
+            updated = text.replace(f"{source_entry}\n", f"# {source_entry}\n")
+            if updated != text:
+                kconfig_path.write_text(updated, encoding="utf-8", newline="\n")
+                print(f"Disabled missing submodule Kconfig in {kconfig_path}")
 
-    drivers_makefile = kernel_dir / "drivers" / "Makefile"
-    if drivers_makefile.exists():
-        text = drivers_makefile.read_text(encoding="utf-8")
-        updated = re.sub(r"^obj-.*kernelsu/.*\n", "", text, flags=re.MULTILINE)
-        if updated != text:
-            drivers_makefile.write_text(updated, encoding="utf-8", newline="\n")
-            print(f"Disabled missing kernelsu/ in {drivers_makefile}")
+    for makefile_rel, obj_pattern in (
+        ("drivers/Makefile", r"^obj-.*kernelsu/.*\n"),
+        ("fs/Makefile", r"^obj-.*nomount/.*\n"),
+    ):
+        mk_path = kernel_dir / makefile_rel
+        if mk_path.exists():
+            text = mk_path.read_text(encoding="utf-8")
+            updated = re.sub(obj_pattern, "", text, flags=re.MULTILINE)
+            if updated != text:
+                mk_path.write_text(updated, encoding="utf-8", newline="\n")
+                print(f"Disabled missing submodule dir in {mk_path}")
 
     # Synthesize m51_defconfig for LostPrime kernel (sdmmagpie_defconfig + m51.config + ThinLTO + A17 PSI/MEMCG)
     configs_dir = kernel_dir / "arch" / "arm64" / "configs"
