@@ -186,9 +186,19 @@ def adapt_qcom_caf_common(aosp_root: Path) -> None:
         print(f"Activated {kernel_bp} from {kernel_androidbp}")
 
     # Sync gen_headers_{arm,arm64}.bp with LostPrime kernel UAPI headers (BPF/WireGuard/close_range)
+    # and include "unifdef" in genrule tools so Android 17 sbox mounts ./tools/out/bin/unifdef.
     kernel_resolved = kernel_dir.resolve()
     kernel_headers_py = kernel_resolved / "kernel_headers.py"
     asm_generic_kbuild = kernel_resolved / "include" / "uapi" / "asm-generic" / "Kbuild.asm"
+    if kernel_headers_py.exists():
+        kh_text = kernel_headers_py.read_text(encoding="utf-8")
+        kh_updated = kh_text.replace(
+            '    f.write(\'    tools: ["%s"],\\n\' % headers_install_sh)\n',
+            '    f.write(\'    tools: ["%s", "unifdef"],\\n\' % headers_install_sh)\n',
+        )
+        if kh_updated != kh_text:
+            kernel_headers_py.write_text(kh_updated, encoding="utf-8", newline="\n")
+            print(f"Added unifdef to sbox tools in {kernel_headers_py}")
     if kernel_headers_py.exists() and asm_generic_kbuild.exists():
         for arch in ("arm", "arm64"):
             arch_uapi_dir = kernel_resolved / "arch" / arch / "include" / "uapi"
