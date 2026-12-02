@@ -234,6 +234,11 @@ def adapt_qcom_caf_common(aosp_root: Path) -> None:
     kernel_headers_py = kernel_resolved / "kernel_headers.py"
     asm_generic_kbuild = kernel_resolved / "include" / "uapi" / "asm-generic" / "Kbuild.asm"
     if kernel_headers_py.exists():
+        if (kernel_resolved / ".git").exists():
+            subprocess.run(
+                ["git", "-C", str(kernel_resolved), "checkout", "--", "kernel_headers.py"],
+                check=False,
+            )
         kh_text = kernel_headers_py.read_text(encoding="utf-8")
         kh_updated = kh_text.replace(
             '    f.write(\'    tools: ["%s"],\\n\' % headers_install_sh)\n',
@@ -241,13 +246,13 @@ def adapt_qcom_caf_common(aosp_root: Path) -> None:
         )
         old_scan_ret = "  return (generated_list, generic_list, mandatory_list)\n"
         new_scan_ret = (
-            "  bionic_asm_skips = {'signal.h', 'siginfo.h', 'sigcontext.h', 'ucontext.h', 'types.h', 'posix_types.h'}\n"
-            "  generated_list = [x for x in generated_list if x not in bionic_asm_skips]\n"
-            "  generic_list = [x for x in generic_list if x not in bionic_asm_skips]\n"
-            "  mandatory_list = [x for x in mandatory_list if x not in bionic_asm_skips]\n"
+            "  # Exclude all asm/* headers except kvm.h (kept non-empty for Soong locations) so Bionic supplies asm/*.\n"
+            "  generated_list = []\n"
+            "  generic_list = []\n"
+            "  mandatory_list = []\n"
             "  return (generated_list, generic_list, mandatory_list)\n"
         )
-        if "bionic_asm_skips" not in kh_updated and old_scan_ret in kh_updated:
+        if old_scan_ret in kh_updated:
             kh_updated = kh_updated.replace(old_scan_ret, new_scan_ret, 1)
 
         old_excludes = (
@@ -268,14 +273,36 @@ def adapt_qcom_caf_common(aosp_root: Path) -> None:
         )
         new_excludes = (
             "  bionic_uapi_excludes = [\n"
-            "      'asm-generic/siginfo.h', 'asm-generic/signal-defs.h', 'asm-generic/signal.h',\n"
-            "      'asm-generic/ucontext.h', 'linux/errqueue.h', 'linux/signal.h',\n"
-            "      'linux/time.h', 'linux/timex.h', 'linux/types.h', 'linux/udp.h',\n"
+            "      h for h in [\n"
+            "          'asm-generic/auxvec.h', 'asm-generic/bitsperlong.h', 'asm-generic/bpf_perf_event.h',\n"
+            "          'asm-generic/errno-base.h', 'asm-generic/errno.h', 'asm-generic/fcntl.h',\n"
+            "          'asm-generic/hugetlb_encode.h', 'asm-generic/int-l64.h', 'asm-generic/int-ll64.h',\n"
+            "          'asm-generic/ioctl.h', 'asm-generic/ioctls.h', 'asm-generic/ipcbuf.h',\n"
+            "          'asm-generic/kvm_para.h', 'asm-generic/mman-common.h', 'asm-generic/mman.h',\n"
+            "          'asm-generic/msgbuf.h', 'asm-generic/param.h', 'asm-generic/poll.h',\n"
+            "          'asm-generic/posix_types.h', 'asm-generic/resource.h', 'asm-generic/sembuf.h',\n"
+            "          'asm-generic/setup.h', 'asm-generic/shmbuf.h', 'asm-generic/siginfo.h',\n"
+            "          'asm-generic/signal-defs.h', 'asm-generic/signal.h', 'asm-generic/socket.h',\n"
+            "          'asm-generic/sockios.h', 'asm-generic/stat.h', 'asm-generic/statfs.h',\n"
+            "          'asm-generic/swab.h', 'asm-generic/termbits.h', 'asm-generic/termios.h',\n"
+            "          'asm-generic/types.h', 'asm-generic/ucontext.h', 'asm-generic/unistd.h',\n"
+            "          'linux/aio_abi.h', 'linux/auxvec.h', 'linux/bpf.h', 'linux/capability.h',\n"
+            "          'linux/const.h', 'linux/elf.h', 'linux/elfcore.h', 'linux/errqueue.h',\n"
+            "          'linux/fcntl.h', 'linux/futex.h', 'linux/ipc.h', 'linux/limits.h',\n"
+            "          'linux/mman.h', 'linux/msg.h', 'linux/net_tstamp.h', 'linux/poll.h',\n"
+            "          'linux/posix_types.h', 'linux/prctl.h', 'linux/ptrace.h', 'linux/resource.h',\n"
+            "          'linux/sched.h', 'linux/seccomp.h', 'linux/sem.h', 'linux/shm.h',\n"
+            "          'linux/signal.h', 'linux/sockios.h', 'linux/stat.h', 'linux/stddef.h',\n"
+            "          'linux/time.h', 'linux/time_types.h', 'linux/timex.h', 'linux/types.h',\n"
+            "          'linux/udp.h', 'linux/unistd.h', 'linux/wait.h',\n"
+            "      ]\n"
+            "      if os.path.exists(os.path.join(module_dir, generic_prefix, h))\n"
             "  ]\n"
-            "  arch_excludes = [\n"
-            "      'asm/signal.h', 'asm/siginfo.h', 'asm/sigcontext.h',\n"
-            "      'asm/ucontext.h', 'asm/types.h', 'asm/posix_types.h',\n"
-            "  ]\n"
+            "  arch_excludes = sorted(\n"
+            "      'asm/' + f\n"
+            "      for f in os.listdir(os.path.join(module_dir, arch_prefix, 'asm'))\n"
+            "      if f.endswith('.h') and f != 'kvm.h'\n"
+            "  )\n"
             '  if header_arch == "arm":\n'
             "    exclude_srcs = ['linux/a.out.h'] + bionic_uapi_excludes\n\n"
             '  if header_arch == "arm64":\n'
@@ -291,7 +318,7 @@ def adapt_qcom_caf_common(aosp_root: Path) -> None:
             "  error_count += find_out(\n"
             "      verbose, module_dir, arch_prefix, rel_glob, arch_excludes, arch_out)\n"
         )
-        if "bionic_uapi_excludes" not in kh_updated and old_excludes in kh_updated:
+        if old_excludes in kh_updated:
             kh_updated = kh_updated.replace(old_excludes, new_excludes, 1)
 
         old_bp_excl = (
@@ -310,7 +337,7 @@ def adapt_qcom_caf_common(aosp_root: Path) -> None:
             "        f.write('    \"%s\",\\n' % os.path.join(arch_prefix, h))\n"
             "      f.write(']\\n')\n"
         )
-        if "for h in arch_excludes:" not in kh_updated and old_bp_excl in kh_updated:
+        if old_bp_excl in kh_updated:
             kh_updated = kh_updated.replace(old_bp_excl, new_bp_excl, 1)
 
         if kh_updated != kh_text:
