@@ -21,6 +21,9 @@
   <remote name="a71devs" fetch="https://github.com/a71-devs" />
   <remote name="kurtnettle" fetch="https://github.com/kurtnettle" />
 
+  <!-- Non-A/B OTA updater required for AB_OTA_UPDATER=false -->
+  <project path="bootable/deprecated-ota" name="android_bootable_deprecated-ota" remote="lineage" revision="lineage-24.0" clone-depth="1" />
+
   <!-- Common SM7150 (SDM730) Device Tree & Latest LostPrime 4.14 Kernel (M51) -->
   <project path="device/samsung/a71-common" name="android_device_samsung_a71-common" remote="lineage" revision="lineage-24.0" clone-depth="1" />
   <project path="kernel/samsung/a71" name="android_kernel_samsung_sm7150" remote="kurtnettle" revision="sixteen" clone-depth="1" />
