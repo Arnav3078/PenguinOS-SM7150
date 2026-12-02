@@ -135,6 +135,30 @@ def ensure_barista_beans(aosp_root: Path) -> None:
         print(f"Created barista manifest stub at {beans_path}")
 
 
+def adapt_qcom_caf_common(aosp_root: Path) -> None:
+    qcom_caf_common = aosp_root / "hardware" / "qcom-caf" / "common"
+    if not qcom_caf_common.is_dir():
+        return
+
+    # Keep only unique kernel headers and qtiaudio config defaults; drop rfs_*/mountpoint/prebuilt_hidl
+    # modules that duplicate AOSPA's device/qcom/common/Android.bp.
+    bp_path = qcom_caf_common / "Android.bp"
+    if bp_path.exists():
+        text = bp_path.read_text(encoding="utf-8")
+        marker = "\ninstall_symlink {"
+        if marker in text:
+            trimmed = text.split(marker, 1)[0].rstrip() + "\n"
+            bp_path.write_text(trimmed, encoding="utf-8", newline="\n")
+            print(f"Trimmed duplicate modules from {bp_path}")
+
+    # Remove sub-modules duplicated by device/qcom/vendor-common and vendor/qcom/*
+    for sub in ("fwk-detect", "memtrack", "nqnfcinfo"):
+        sub_bp = qcom_caf_common / sub / "Android.bp"
+        if sub_bp.exists():
+            sub_bp.unlink()
+            print(f"Removed duplicate {sub_bp}")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("aosp_root", type=Path, help="Path to synced AOSP/PenguinOS root")
@@ -148,6 +172,7 @@ def main() -> int:
     adapt_board_config_common(common_dir / "BoardConfigCommon.mk")
     adapt_common_mk(common_dir / "common.mk")
     adapt_sepolicy(common_dir)
+    adapt_qcom_caf_common(args.aosp_root)
     ensure_qcom_display_namespace(args.aosp_root)
     ensure_barista_beans(args.aosp_root)
     return 0
