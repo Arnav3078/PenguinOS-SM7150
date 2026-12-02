@@ -186,35 +186,36 @@ def adapt_qcom_caf_common(aosp_root: Path) -> None:
         print(f"Activated {kernel_bp} from {kernel_androidbp}")
 
     # Sync gen_headers_{arm,arm64}.bp with LostPrime kernel UAPI headers (BPF/WireGuard/close_range)
-    kernel_headers_py = kernel_dir / "kernel_headers.py"
-    asm_generic_kbuild = kernel_dir / "include" / "uapi" / "asm-generic" / "Kbuild.asm"
+    kernel_resolved = kernel_dir.resolve()
+    kernel_headers_py = kernel_resolved / "kernel_headers.py"
+    asm_generic_kbuild = kernel_resolved / "include" / "uapi" / "asm-generic" / "Kbuild.asm"
     if kernel_headers_py.exists() and asm_generic_kbuild.exists():
         for arch in ("arm", "arm64"):
-            arch_uapi_dir = kernel_dir / "arch" / arch / "include" / "uapi"
+            arch_uapi_dir = kernel_resolved / "arch" / arch / "include" / "uapi"
             arch_asm_kbuild = arch_uapi_dir / "asm" / "Kbuild"
             if not arch_asm_kbuild.exists():
                 continue
-            arch_headers = sorted(str(p.relative_to(kernel_dir).as_posix()) for p in arch_uapi_dir.rglob("*.h"))
+            arch_headers = sorted(str(p) for p in arch_uapi_dir.rglob("*.h"))
             subprocess.run(
                 [
                     sys.executable,
-                    "kernel_headers.py",
+                    str(kernel_headers_py),
                     "--header_arch",
                     arch,
                     "--gen_dir",
-                    ".",
+                    str(kernel_resolved),
                     "--arch_asm_kbuild",
-                    f"arch/{arch}/include/uapi/asm/Kbuild",
+                    str(arch_asm_kbuild),
                     "--arch_include_uapi",
                     *arch_headers,
                     "--asm_generic_kbuild",
-                    "include/uapi/asm-generic/Kbuild.asm",
+                    str(asm_generic_kbuild),
                     "blueprints",
                 ],
-                cwd=kernel_dir,
+                cwd=kernel_resolved,
                 check=True,
             )
-            print(f"Regenerated {kernel_dir / f'gen_headers_{arch}.bp'} from LostPrime UAPI headers")
+            print(f"Regenerated {kernel_resolved / f'gen_headers_{arch}.bp'} from LostPrime UAPI headers")
 
     # Rename C23 keyword 'constexpr' in Linux 4.14 scripts/unifdef.c for Clang C23 host compilation
     unifdef_c = kernel_dir / "scripts" / "unifdef.c"
