@@ -107,6 +107,16 @@ def adapt_common_mk(path: Path) -> None:
         text,
     )
 
+    # Android 17 libprocessgroup unified cgroups_30.json / task_profiles_30.json into cgroups.json / task_profiles.json
+    text = text.replace(
+        "system/core/libprocessgroup/profiles/cgroups_30.json",
+        "system/core/libprocessgroup/profiles/cgroups.json",
+    )
+    text = text.replace(
+        "system/core/libprocessgroup/profiles/task_profiles_30.json",
+        "system/core/libprocessgroup/profiles/task_profiles.json",
+    )
+
     # Remove absent Soong namespaces (bootable/deprecated-ota, hardware/google/pixel)
     text = text.replace("    bootable/deprecated-ota \\\n", "")
     text = text.replace("    hardware/google/pixel \\\n", "")
