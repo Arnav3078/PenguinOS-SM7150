@@ -13,6 +13,9 @@ $(call inherit-product, device/samsung/m51/device.mk)
 # Inherit Project-PenguinOS (AOSPA) product configuration
 $(call inherit-product, vendor/aospa/target/product/aospa-target.mk)
 
+# M51 uses vendor/samsung/{a71-common,m51} + hardware/qcom-caf/sm8150 instead of AOSPA's barista-synced vendor/qcom/common/vendor
+PRODUCT_SOURCE_ROOT_DIRS += -vendor/qcom/common/vendor
+
 # Device identifier. This must come after all inclusions.
 PRODUCT_NAME := aospa_m51
 PRODUCT_DEVICE := m51
