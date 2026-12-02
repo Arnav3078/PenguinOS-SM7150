@@ -133,27 +133,52 @@ def adapt_sepolicy(common_dir: Path) -> None:
             te_path.unlink()
             print(f"Removed incompatible sepolicy file {te_path}")
 
-    # Strip references to deleted hal_lineage_livedisplay_qti / hal_lineage_touch_default types
-    health_te = vendor_se / "hal_lineage_health_default.te"
-    if health_te.exists():
-        text = health_te.read_text(encoding="utf-8")
-        cleaned = re.sub(r"^allow hal_lineage_touch_default .*\n", "", text, flags=re.MULTILINE)
-        if cleaned != text:
-            health_te.write_text(cleaned, encoding="utf-8", newline="\n")
-            print(f"Cleaned hal_lineage_touch_default rules from {health_te}")
-
-    fc_path = vendor_se / "file_contexts"
-    if fc_path.exists():
-        text = fc_path.read_text(encoding="utf-8")
-        cleaned = re.sub(
-            r"^.*hal_lineage_(?:livedisplay_qti|touch_default)_exec.*\n",
+    # Update legacy type names in a71-common vendor sepolicy to match legacy-um
+    te_rewrites: tuple[tuple[Path, str, str, str], ...] = (
+        (
+            vendor_se / "hal_lineage_health_default.te",
+            r"^allow hal_lineage_touch_default .*\n",
             "",
-            text,
-            flags=re.MULTILINE,
-        )
+            "hal_lineage_touch_default rules",
+        ),
+        (
+            vendor_se / "hal_perf_default.te",
+            r"\bhal_perf_default\b",
+            "vendor_hal_perf_default",
+            "hal_perf_default -> vendor_hal_perf_default",
+        ),
+        (
+            vendor_se / "hal_usb_default.te",
+            r"^.*vendor_sysfs_usb_c.*\n",
+            "",
+            "removed vendor_sysfs_usb_c rule",
+        ),
+    )
+    for te_path, pattern, repl, label in te_rewrites:
+        if not te_path.exists():
+            continue
+        text = te_path.read_text(encoding="utf-8")
+        cleaned = re.sub(pattern, repl, text, flags=re.MULTILINE)
         if cleaned != text:
-            fc_path.write_text(cleaned, encoding="utf-8", newline="\n")
-            print(f"Cleaned removed Lineage HAL file_contexts in {fc_path}")
+            te_path.write_text(cleaned, encoding="utf-8", newline="\n")
+            print(f"Updated {te_path} ({label})")
+
+    for ctx_name in ("file_contexts", "genfs_contexts"):
+        ctx_path = vendor_se / ctx_name
+        if not ctx_path.exists():
+            continue
+        text = ctx_path.read_text(encoding="utf-8")
+        cleaned = text.replace(":sysfs_graphics:", ":vendor_sysfs_graphics:")
+        if ctx_name == "file_contexts":
+            cleaned = re.sub(
+                r"^.*hal_lineage_(?:livedisplay_qti|touch_default)_exec.*\n",
+                "",
+                cleaned,
+                flags=re.MULTILINE,
+            )
+        if cleaned != text:
+            ctx_path.write_text(cleaned, encoding="utf-8", newline="\n")
+            print(f"Updated legacy SELinux labels in {ctx_path}")
 
 
 def ensure_qcom_display_namespace(aosp_root: Path) -> None:
