@@ -73,8 +73,8 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            bc bison build-essential curl flex g++-multilib gcc-multilib \
-            git git-lfs gnupg gperf imagemagick lib32ncurses-dev lib32z1-dev \
+            bc bison build-essential curl flex \
+            git git-lfs gnupg gperf imagemagick \
             libelf-dev libncurses-dev libssl-dev libxml2-utils lz4 \
             patch pngcrush python3 python-is-python3 rsync schedtool \
             squashfs-tools unzip xsltproc yasm zip zlib1g-dev \
@@ -160,13 +160,20 @@ jobs:
             sudo swapon -p 100 /dev/zram0
           fi
 
-          # Add disk swap on whichever partition is NOT tightest
+          # Add disk swap sized dynamically so it never crowds out OUT_DIR
+          ROOT_AVAIL_GB=$(df -BG --output=avail / | tail -n1 | tr -dc '0-9')
           MNT_AVAIL_KB=$(df -Pk /mnt | awk 'NR==2 {print $4}')
           SWAP_PATH="/swapfile_aosp"
           if [ "$MNT_AVAIL_KB" -ge 20971520 ]; then
             SWAP_PATH="/mnt/swapfile_aosp"
           fi
-          sudo fallocate -l 16G "$SWAP_PATH"
+          SWAP_SIZE="12G"
+          if [ "${ROOT_AVAIL_GB:-0}" -lt 45 ]; then
+            SWAP_SIZE="4G"
+          elif [ "${ROOT_AVAIL_GB:-0}" -lt 60 ]; then
+            SWAP_SIZE="8G"
+          fi
+          sudo fallocate -l "$SWAP_SIZE" "$SWAP_PATH"
           sudo chmod 600 "$SWAP_PATH"
           sudo mkswap "$SWAP_PATH"
           sudo swapon -p 10 "$SWAP_PATH"
