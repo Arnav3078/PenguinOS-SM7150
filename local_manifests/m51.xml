@@ -21,6 +21,20 @@
   <remove-project name="platform/prebuilts/android-emulator" />
   <remove-project name="platform/prebuilts/bazel/darwin-x86_64" />
   <remove-project name="platform/prebuilts/gcc/linux-x86/host/x86_64-w64-mingw32-4.8" />
+  <remove-project name="platform/prebuilts/remoteexecution-client" />
+  <remove-project name="platform/prebuilts/rust-toolchain/linux-musl-x86" />
+  <remove-project name="platform/prebuilts/abi-dumps/ndk" />
+  <remove-project name="platform/prebuilts/abi-dumps/platform" />
+  <remove-project name="platform/prebuilts/abi-dumps/vndk" />
+  <remove-project name="platform/prebuilts/vndk/v31" />
+  <remove-project name="platform/prebuilts/vndk/v32" />
+  <remove-project name="platform/prebuilts/vndk/v33" />
+  <remove-project name="platform/prebuilts/vndk/v34" />
+  <remove-project name="platform/test/vts-testcase/vndk" />
+  <remove-project name="platform/external/deqp" />
+  <remove-project name="platform/external/OpenCL-CTS" />
+  <remove-project name="platform/external/google-cloud-java" />
+  <remove-project name="platform/external/coreboot" />
 
   <!-- Replace AOSP NFC & AOSPA sepolicy_vndr with Samsung/legacy-um (msmsteppe) -->
   <remove-project name="platform/hardware/samsung/nfc" />

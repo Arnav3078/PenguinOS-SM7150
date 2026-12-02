@@ -31,8 +31,8 @@ def main() -> int:
         "hardware/samsung/Android.bp",
         "hardware/samsung/nfc/Android.bp",
         "hardware/qcom-caf/sm8150/display/Android.bp",
-        "hardware/qcom-caf/sm8150/audio/Android.mk",
-        "hardware/qcom-caf/sm8150/media/Android.mk",
+        "hardware/qcom-caf/sm8150/audio/hal/Android.mk",
+        "hardware/qcom-caf/sm8150/media/product.mk",
     ]
     for rel in required_paths:
         if not (root / rel).exists():

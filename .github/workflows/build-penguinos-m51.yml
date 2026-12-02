@@ -158,7 +158,7 @@ jobs:
           echo "=== Top directories by size ==="
           du -sh "$AOSP_DIR"/* 2>/dev/null | sort -hr | head -n 20 || true
           echo "=== Largest prebuilts & external subdirectories ==="
-          du -sh "$AOSP_DIR"/prebuilts/* "$AOSP_DIR"/prebuilts/clang/host/linux-x86/* "$AOSP_DIR"/external/* 2>/dev/null | sort -hr | head -n 35 || true
+          du -sh "$AOSP_DIR"/prebuilts/* "$AOSP_DIR"/prebuilts/clang/host/linux-x86/* "$AOSP_DIR"/prebuilts/rust-toolchain/* "$AOSP_DIR"/kernel/* "$AOSP_DIR"/external/* 2>/dev/null | sort -hr | head -n 45 || true
           echo "=== Disk usage AFTER .repo prune ==="
           df -h
 

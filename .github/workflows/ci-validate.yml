@@ -59,7 +59,7 @@ jobs:
             "$TMP_AOSP/device/qcom/sepolicy_vndr/legacy-um" \
             "$TMP_AOSP/hardware/samsung/nfc" \
             "$TMP_AOSP/hardware/qcom-caf/sm8150/display" \
-            "$TMP_AOSP/hardware/qcom-caf/sm8150/audio" \
+            "$TMP_AOSP/hardware/qcom-caf/sm8150/audio/hal" \
             "$TMP_AOSP/hardware/qcom-caf/sm8150/media" \
             "$TMP_AOSP/packages/modules/Connectivity/bpf/headers/include/bpf" \
             "$TMP_AOSP/packages/modules/Connectivity/bpf/loader"
@@ -74,8 +74,8 @@ jobs:
           touch "$TMP_AOSP/hardware/samsung/Android.bp"
           touch "$TMP_AOSP/hardware/samsung/nfc/Android.bp"
           touch "$TMP_AOSP/hardware/qcom-caf/sm8150/display/Android.bp"
-          touch "$TMP_AOSP/hardware/qcom-caf/sm8150/audio/Android.mk"
-          touch "$TMP_AOSP/hardware/qcom-caf/sm8150/media/Android.mk"
+          touch "$TMP_AOSP/hardware/qcom-caf/sm8150/audio/hal/Android.mk"
+          touch "$TMP_AOSP/hardware/qcom-caf/sm8150/media/product.mk"
 
           curl -fsSL https://raw.githubusercontent.com/LineageOS/android_device_samsung_a71-common/lineage-24.0/BoardConfigCommon.mk \
             -o "$TMP_AOSP/device/samsung/a71-common/BoardConfigCommon.mk"
