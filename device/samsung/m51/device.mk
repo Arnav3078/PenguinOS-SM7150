@@ -46,5 +46,9 @@ $(call soong_config_set_bool,rmnetctl,old_rmnet_data,true)
 # Android 17 drops Linux 4.14 from framework kernel FCMs; keep HAL VINTF enforcement active
 PRODUCT_OTA_ENFORCE_VINTF_KERNEL_REQUIREMENTS := false
 
+# Override uname version seen by NetBpfLoad/BpfHandler for LostPrime 4.14 + 5.4 BPF backport
+PRODUCT_SYSTEM_PROPERTIES += \
+    ro.bpf.kver_override=5.4.186
+
 # Get non-open-source specific aspects
 $(call inherit-product, vendor/samsung/m51/m51-vendor.mk)
