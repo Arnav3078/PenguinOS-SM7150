@@ -238,6 +238,20 @@ def adapt_soong_namespaces(aosp_root: Path) -> None:
         pixel_usb_gadget_bp.unlink()
         print(f"Removed unused {pixel_usb_gadget_bp}")
 
+    # Drop prebuilt vendor.qti.hardware.fm@1.0 in vendor/samsung/a71-common (collides with AOSPA hidl_interface)
+    vendor_common_bp = aosp_root / "vendor" / "samsung" / "a71-common" / "Android.bp"
+    if vendor_common_bp.exists():
+        text = vendor_common_bp.read_text(encoding="utf-8")
+        cleaned = re.sub(
+            r'\ncc_prebuilt_library_shared \{\n    name: "vendor\.qti\.hardware\.fm@1\.0",.*?\n\}\n',
+            "\n",
+            text,
+            flags=re.DOTALL,
+        )
+        if cleaned != text:
+            vendor_common_bp.write_text(cleaned, encoding="utf-8", newline="\n")
+            print(f"Removed duplicate vendor.qti.hardware.fm@1.0 prebuilt from {vendor_common_bp}")
+
 
 def main() -> int:
     parser = argparse.ArgumentParser()
