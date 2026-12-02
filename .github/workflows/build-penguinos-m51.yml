@@ -51,6 +51,7 @@ jobs:
           set -e
           echo "=== Disk usage BEFORE cleanup ==="
           df -h
+          sudo swapoff -a || true
           sudo rm -rf \
             /usr/share/dotnet \
             /usr/local/lib/android \
@@ -58,11 +59,21 @@ jobs:
             /usr/share/swift \
             /usr/local/lib/node_modules \
             /usr/local/share/powershell \
+            /usr/local/share/vcpkg \
+            /usr/local/share/chromium \
             /opt/hostedtoolcache \
             /usr/share/miniconda \
             /usr/local/julia \
             /usr/local/aws-cli \
-            /usr/local/share/chromium \
+            /usr/lib/google-cloud-sdk \
+            /opt/az \
+            /usr/share/az_* \
+            /home/linuxbrew \
+            /usr/share/rust \
+            /usr/local/.ghcup \
+            /root/.rustup \
+            /home/runner/.rustup \
+            /home/runner/.cargo \
             /var/cache/apt/archives/* || true
           docker system prune -af --volumes >/dev/null 2>&1 || true
           sudo apt-get clean || true
@@ -120,22 +131,19 @@ jobs:
 
       - name: Initialize & shallow-sync Project-PenguinOS (celerity) + M51 manifest
         run: |
-          cd "${{ steps.paths.outputs.aosp_dir }}"
+          AOSP_DIR="${{ steps.paths.outputs.aosp_dir }}"
+          cd "$AOSP_DIR"
           repo init -u https://github.com/Project-PenguinOS/manifest -b celerity -p linux --depth=1 --git-lfs
           mkdir -p .repo/local_manifests
           cp "$GITHUB_WORKSPACE/repo_config/local_manifests/m51.xml" .repo/local_manifests/m51.xml
           xmllint --noout .repo/local_manifests/m51.xml
 
-          # Retry sync once on transient network hiccups
-          repo sync -c --no-tags --no-clone-bundle --optimized-fetch --force-sync -j"$(nproc)" || \
-            repo sync -c --no-tags --no-clone-bundle --optimized-fetch --force-sync -j4
-
-      - name: Copy device/samsung/m51, adapt a71-common, and apply bootloop patches
-        run: |
-          AOSP_DIR="${{ steps.paths.outputs.aosp_dir }}"
-          rm -rf "$AOSP_DIR/device/samsung/m51"
-          cp -r "$GITHUB_WORKSPACE/repo_config/device/samsung/m51" "$AOSP_DIR/device/samsung/m51"
-          bash "$GITHUB_WORKSPACE/repo_config/scripts/apply_patches.sh" "$AOSP_DIR"
+          if [ "${{ inputs.runner_target }}" != "self-hosted" ]; then
+            python3 "$GITHUB_WORKSPACE/repo_config/scripts/chunked_repo_sync.py" "$AOSP_DIR" --batch-size 80
+          else
+            repo sync -c --no-tags --no-clone-bundle --optimized-fetch --force-sync -j"$(nproc)" || \
+              repo sync -c --no-tags --no-clone-bundle --optimized-fetch --force-sync -j4
+          fi
 
       - name: Prune .repo & unused prebuilts to reclaim disk space
         if: ${{ inputs.runner_target != 'self-hosted' }}
@@ -144,10 +152,20 @@ jobs:
           echo "=== Disk usage BEFORE .repo prune ==="
           df -h
           rm -rf "$AOSP_DIR/.repo"
+          find "$AOSP_DIR" -maxdepth 6 -name ".git" -xtype l -delete 2>/dev/null || true
           find "$AOSP_DIR/prebuilts" -maxdepth 3 -type d -iname "*darwin*" -exec rm -rf {} + 2>/dev/null || true
           rm -rf "$AOSP_DIR/cts" "$AOSP_DIR/vendor/gms" "$AOSP_DIR/vendor/google/pixel" 2>/dev/null || true
+          echo "=== Top directories by size ==="
+          du -sh "$AOSP_DIR"/* 2>/dev/null | sort -hr | head -n 20 || true
           echo "=== Disk usage AFTER .repo prune ==="
           df -h
+
+      - name: Copy device/samsung/m51, adapt a71-common, and apply bootloop patches
+        run: |
+          AOSP_DIR="${{ steps.paths.outputs.aosp_dir }}"
+          rm -rf "$AOSP_DIR/device/samsung/m51"
+          cp -r "$GITHUB_WORKSPACE/repo_config/device/samsung/m51" "$AOSP_DIR/device/samsung/m51"
+          bash "$GITHUB_WORKSPACE/repo_config/scripts/apply_patches.sh" "$AOSP_DIR"
 
       - name: Configure zram + swapfile to prevent OOM during linking
         if: ${{ inputs.runner_target != 'self-hosted' }}

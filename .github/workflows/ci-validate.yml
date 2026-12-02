@@ -30,7 +30,7 @@ jobs:
 
       - name: Validate scripts and device tree structure
         run: |
-          python3 -m py_compile scripts/adapt_a71_common.py scripts/verify_tree.py
+          python3 -m py_compile scripts/adapt_a71_common.py scripts/verify_tree.py scripts/chunked_repo_sync.py
           bash -n scripts/apply_patches.sh
           for f in \
             device/samsung/m51/Android.bp \
