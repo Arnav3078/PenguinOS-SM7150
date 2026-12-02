@@ -6,6 +6,9 @@
 
 DEVICE_PATH := device/samsung/m51
 
+# Platform (must be defined in device.mk before vendor/aospa inherits device/qcom/common)
+TARGET_BOARD_PLATFORM := sm6150
+
 # Inherit Common Device Tree
 $(call inherit-product, device/samsung/a71-common/common.mk)
 
