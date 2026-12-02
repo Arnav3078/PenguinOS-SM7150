@@ -228,8 +228,9 @@ def adapt_qcom_caf_common(aosp_root: Path) -> None:
                     hdr.write_bytes(content)
                     print(f"Dereferenced UAPI symlink {hdr}")
 
-    # Sync gen_headers_{arm,arm64}.bp with LostPrime kernel UAPI headers (BPF/WireGuard/close_range)
-    # and include "unifdef" in genrule tools so Android 17 sbox mounts ./tools/out/bin/unifdef.
+    # Sync gen_headers_{arm,arm64}.bp with LostPrime kernel UAPI headers (BPF/WireGuard/close_range),
+    # include "unifdef" in genrule tools so Android 17 sbox mounts ./tools/out/bin/unifdef,
+    # and exclude POSIX/Bionic-cleaned UAPI headers so qti_kernel_headers never shadows Bionic.
     kernel_headers_py = kernel_resolved / "kernel_headers.py"
     asm_generic_kbuild = kernel_resolved / "include" / "uapi" / "asm-generic" / "Kbuild.asm"
     if kernel_headers_py.exists():
@@ -238,9 +239,83 @@ def adapt_qcom_caf_common(aosp_root: Path) -> None:
             '    f.write(\'    tools: ["%s"],\\n\' % headers_install_sh)\n',
             '    f.write(\'    tools: ["%s", "unifdef"],\\n\' % headers_install_sh)\n',
         )
+        old_scan_ret = "  return (generated_list, generic_list, mandatory_list)\n"
+        new_scan_ret = (
+            "  bionic_asm_skips = {'signal.h', 'siginfo.h', 'sigcontext.h', 'ucontext.h', 'types.h', 'posix_types.h'}\n"
+            "  generated_list = [x for x in generated_list if x not in bionic_asm_skips]\n"
+            "  generic_list = [x for x in generic_list if x not in bionic_asm_skips]\n"
+            "  mandatory_list = [x for x in mandatory_list if x not in bionic_asm_skips]\n"
+            "  return (generated_list, generic_list, mandatory_list)\n"
+        )
+        if "bionic_asm_skips" not in kh_updated and old_scan_ret in kh_updated:
+            kh_updated = kh_updated.replace(old_scan_ret, new_scan_ret, 1)
+
+        old_excludes = (
+            '  if header_arch == "arm":\n'
+            "    exclude_srcs = ['linux/a.out.h']\n\n"
+            '  if header_arch == "arm64":\n'
+            "    exclude_srcs = ['linux/a.out.h', 'linux/kvm_para.h']\n\n"
+            "  # Scan the arch_asm_kbuild file for files that need to be generated and those\n"
+            "  # that are generic (i.e., need to be wrapped).\n\n"
+            "  (generated_list, generic_list, mandatory_list) = scan_arch_kbuild(verbose,\n"
+            "\t\t\t\t\tarch_asm_kbuild, asm_generic_kbuild, arch_include_uapi)\n\n"
+            "  generic_out = []\n"
+            "  error_count += find_out(\n"
+            "      verbose, module_dir, generic_prefix, rel_glob, exclude_srcs, generic_out)\n\n"
+            "  arch_out = []\n"
+            "  error_count += find_out(\n"
+            "      verbose, module_dir, arch_prefix, rel_glob, None, arch_out)\n"
+        )
+        new_excludes = (
+            "  bionic_uapi_excludes = [\n"
+            "      'asm-generic/siginfo.h', 'asm-generic/signal-defs.h', 'asm-generic/signal.h',\n"
+            "      'asm-generic/ucontext.h', 'linux/errqueue.h', 'linux/signal.h',\n"
+            "      'linux/time.h', 'linux/timex.h', 'linux/types.h', 'linux/udp.h',\n"
+            "  ]\n"
+            "  arch_excludes = [\n"
+            "      'asm/signal.h', 'asm/siginfo.h', 'asm/sigcontext.h',\n"
+            "      'asm/ucontext.h', 'asm/types.h', 'asm/posix_types.h',\n"
+            "  ]\n"
+            '  if header_arch == "arm":\n'
+            "    exclude_srcs = ['linux/a.out.h'] + bionic_uapi_excludes\n\n"
+            '  if header_arch == "arm64":\n'
+            "    exclude_srcs = ['linux/a.out.h', 'linux/kvm_para.h'] + bionic_uapi_excludes\n\n"
+            "  # Scan the arch_asm_kbuild file for files that need to be generated and those\n"
+            "  # that are generic (i.e., need to be wrapped).\n\n"
+            "  (generated_list, generic_list, mandatory_list) = scan_arch_kbuild(verbose,\n"
+            "\t\t\t\t\tarch_asm_kbuild, asm_generic_kbuild, arch_include_uapi)\n\n"
+            "  generic_out = []\n"
+            "  error_count += find_out(\n"
+            "      verbose, module_dir, generic_prefix, rel_glob, exclude_srcs, generic_out)\n\n"
+            "  arch_out = []\n"
+            "  error_count += find_out(\n"
+            "      verbose, module_dir, arch_prefix, rel_glob, arch_excludes, arch_out)\n"
+        )
+        if "bionic_uapi_excludes" not in kh_updated and old_excludes in kh_updated:
+            kh_updated = kh_updated.replace(old_excludes, new_excludes, 1)
+
+        old_bp_excl = (
+            "    if exclude_srcs:\n"
+            "      f.write('gen_headers_exclude_srcs_%s = [\\n' % header_arch)\n"
+            "      for h in exclude_srcs:\n"
+            "        f.write('    \"%s\",\\n' % os.path.join(generic_prefix, h))\n"
+            "      f.write(']\\n')\n"
+        )
+        new_bp_excl = (
+            "    if exclude_srcs or arch_excludes:\n"
+            "      f.write('gen_headers_exclude_srcs_%s = [\\n' % header_arch)\n"
+            "      for h in exclude_srcs:\n"
+            "        f.write('    \"%s\",\\n' % os.path.join(generic_prefix, h))\n"
+            "      for h in arch_excludes:\n"
+            "        f.write('    \"%s\",\\n' % os.path.join(arch_prefix, h))\n"
+            "      f.write(']\\n')\n"
+        )
+        if "for h in arch_excludes:" not in kh_updated and old_bp_excl in kh_updated:
+            kh_updated = kh_updated.replace(old_bp_excl, new_bp_excl, 1)
+
         if kh_updated != kh_text:
             kernel_headers_py.write_text(kh_updated, encoding="utf-8", newline="\n")
-            print(f"Added unifdef to sbox tools in {kernel_headers_py}")
+            print(f"Patched sbox tools & Bionic UAPI exclusions in {kernel_headers_py}")
     if kernel_headers_py.exists() and asm_generic_kbuild.exists():
         for arch in ("arm", "arm64"):
             arch_uapi_dir = kernel_resolved / "arch" / arch / "include" / "uapi"
