@@ -62,12 +62,23 @@ def main() -> int:
     for forbidden in (
         "hardware/qcom-caf/common/common.mk",
         "overlay-lineage",
+        "AdvancedDisplay",
+        "SamsungDoze",
         "android.hardware.power-service.pixel-libperfmgr",
         "vendor.lineage.livedisplay-service.samsung-qcom",
         "vendor.lineage.touch-service.samsung",
     ):
         if forbidden in common_mk:
             errors.append(f"a71-common/common.mk still contains incompatible reference: {forbidden}")
+
+    for removed_bp in (
+        "hardware/samsung/packages/AdvancedDisplay/Android.bp",
+        "hardware/samsung/packages/Doze/Android.bp",
+        "vendor/qcom/common/vendor/gps-legacy/Android.bp",
+        "vendor/qcom/common/vendor/display/4.14/Android.bp",
+    ):
+        if (root / removed_bp).exists():
+            errors.append(f"Incompatible Android.bp still exists: {removed_bp}")
 
     if errors:
         print("PRE-BUILD VERIFICATION FAILED:", file=sys.stderr)

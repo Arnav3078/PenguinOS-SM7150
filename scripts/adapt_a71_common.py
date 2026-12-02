@@ -169,6 +169,33 @@ def adapt_qcom_caf_common(aosp_root: Path) -> None:
         kernel_bp.write_text(kernel_androidbp.read_text(encoding="utf-8"), encoding="utf-8", newline="\n")
         print(f"Activated {kernel_bp} from {kernel_androidbp}")
 
+    # Synthesize m51_defconfig for LostPrime kernel (sdmmagpie_defconfig + m51.config + ThinLTO + A17 PSI/MEMCG)
+    configs_dir = kernel_dir / "arch" / "arm64" / "configs"
+    base_defconfig = configs_dir / "sdmmagpie_defconfig"
+    m51_fragment = configs_dir / "m51.config"
+    m51_defconfig = configs_dir / "m51_defconfig"
+    if base_defconfig.exists() and m51_fragment.exists():
+        combined = "\n".join(
+            [
+                base_defconfig.read_text(encoding="utf-8").rstrip(),
+                "",
+                "# === LostPrime m51.config fragment ===",
+                m51_fragment.read_text(encoding="utf-8").rstrip(),
+                "",
+                "# === ThinLTO & Android 17 lmkd/cgroup requirements ===",
+                "CONFIG_THINLTO=y",
+                "# CONFIG_LTO_NONE is not set",
+                "CONFIG_LTO_CLANG=y",
+                "CONFIG_PSI=y",
+                "# CONFIG_PSI_DEFAULT_DISABLED is not set",
+                "CONFIG_MEMCG=y",
+                "CONFIG_MEMCG_SWAP=y",
+                "",
+            ]
+        )
+        m51_defconfig.write_text(combined, encoding="utf-8", newline="\n")
+        print(f"Synthesized LostPrime {m51_defconfig} from {base_defconfig.name} + {m51_fragment.name}")
+
     qcom_caf_common = aosp_root / "hardware" / "qcom-caf" / "common"
     if not qcom_caf_common.is_dir():
         return
@@ -270,6 +297,15 @@ def adapt_soong_namespaces(aosp_root: Path) -> None:
         if bp_file.exists():
             bp_file.unlink()
             print(f"Removed unused {bp_file}")
+
+    # Remove unused vendor/qcom/common display & gps-legacy blueprints (M51 uses sm8150 CAF + vendor/samsung)
+    vqc_vendor = aosp_root / "vendor" / "qcom" / "common" / "vendor"
+    for vqc_sub in ("display", "gps-legacy"):
+        sub_dir = vqc_vendor / vqc_sub
+        if sub_dir.is_dir():
+            for bp_file in sub_dir.rglob("Android.bp"):
+                bp_file.unlink()
+                print(f"Removed unused {bp_file}")
 
     # Drop prebuilt vendor.qti.hardware.fm@1.0 in vendor/samsung/a71-common (collides with AOSPA hidl_interface)
     vendor_common_bp = aosp_root / "vendor" / "samsung" / "a71-common" / "Android.bp"

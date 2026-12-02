@@ -13,6 +13,9 @@ TARGET_EXCLUDE_QCOM_SEPOLICY := true
 TARGET_SEPOLICY_DIR := msmsteppe
 BOARD_VENDOR_SEPOLICY_DIRS += $(DEVICE_PATH)/sepolicy/vendor
 
+# Kernel image must be set before legacy_definitions.mk (avoid Image.gz-dtb forcing APPEND_DTB=true)
+BOARD_KERNEL_IMAGE_NAME := Image.gz
+
 # Include AOSPA / PenguinOS board configuration (QCOM, Kernel, Soong)
 include vendor/aospa/target/board/BoardConfigAOSPA.mk
 
@@ -25,11 +28,12 @@ TARGET_BOARD_NAME := SRPTD22A005
 # Fingerprint: M51 uses side-mounted capacitive sensor (not UDFPS like A71)
 TARGET_HAS_UDFPS := false
 
-# Kernel (both LineageOS & AOSPA kernel variable names)
+# Kernel (both LineageOS & AOSPA kernel variable names; synthesized from LostPrime sdmmagpie+m51)
 TARGET_KERNEL_CONFIG := m51_defconfig
 KERNEL_DEFCONFIG := m51_defconfig
 TARGET_KERNEL_APPEND_DTB := false
 KERNEL_LLVM_SUPPORT := true
+KERNEL_CLANG_VERSION := r596125
 
 # NFC
 TARGET_HAVE_SEC_NFC := true
