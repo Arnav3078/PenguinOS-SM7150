@@ -24,12 +24,12 @@ def adapt_board_config_common(path: Path) -> None:
     # Remove stray Unicode LRM if present in upstream a71-common
     text = text.replace("\u200e", "")
 
-    # Guard Lineage-only BoardConfigReservedSize.mk
-    text = replace_once(
-        text,
-        "include vendor/lineage/config/BoardConfigReservedSize.mk",
+    # Guard Lineage-only BoardConfigReservedSize.mk (idempotent across repeated runs)
+    text = re.sub(
+        r"^-*include vendor/lineage/config/BoardConfigReservedSize\.mk$",
         "-include vendor/lineage/config/BoardConfigReservedSize.mk",
-        "BoardConfigReservedSize.mk",
+        text,
+        flags=re.MULTILINE,
     )
 
     # Remove vendor/lineage framework matrix reference
