@@ -40,5 +40,8 @@ PRODUCT_SOONG_NAMESPACES += \
     $(DEVICE_PATH) \
     vendor/qcom/opensource/display \
 
+# Linux 4.14 RmNet data netlink API for stock QCOM blobs (adpl, etc.)
+$(call soong_config_set_bool,rmnetctl,old_rmnet_data,true)
+
 # Get non-open-source specific aspects
 $(call inherit-product, vendor/samsung/m51/m51-vendor.mk)
