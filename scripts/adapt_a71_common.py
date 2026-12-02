@@ -324,6 +324,21 @@ def adapt_soong_namespaces(aosp_root: Path) -> None:
             vendor_common_bp.write_text(cleaned, encoding="utf-8", newline="\n")
             print(f"Removed duplicate vendor.qti.hardware.fm@1.0 prebuilt from {vendor_common_bp}")
 
+    # Skip firmware_mnt / bt_firmware / dsp rules in AndroidBoardCommon.mk (already created by device/qcom/common/Android.bp mkdir.mk)
+    board_common_mk = aosp_root / "vendor" / "qcom" / "opensource" / "core-utils" / "build" / "AndroidBoardCommon.mk"
+    if board_common_mk.exists():
+        text = board_common_mk.read_text(encoding="utf-8")
+        updated = text.replace(
+            "ALL_DEFAULT_INSTALLED_MODULES += $(FIRMWARE_MOUNT_POINT) \\\n",
+            "ALL_DEFAULT_INSTALLED_MODULES += \\\n",
+        )
+        for var in ("FIRMWARE_MOUNT_POINT", "BT_FIRMWARE_MOUNT_POINT", "DSP_MOUNT_POINT"):
+            updated = re.sub(rf'^\s*\$\({var}\)\s*\\?\n', "", updated, flags=re.MULTILINE)
+            updated = re.sub(rf'^\$\({var}\):.*?(?=^\$\([A-Z_]+\):|\Z)', "", updated, flags=re.MULTILINE | re.DOTALL)
+        if updated != text:
+            board_common_mk.write_text(updated, encoding="utf-8", newline="\n")
+            print(f"Removed duplicate mountpoint targets from {board_common_mk}")
+
 
 def main() -> int:
     parser = argparse.ArgumentParser()
