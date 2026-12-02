@@ -27,6 +27,7 @@ def main() -> int:
         "vendor/samsung/a71-common/a71-common-vendor.mk",
         "vendor/aospa/target/product/aospa-target.mk",
         "vendor/aospa/target/board/BoardConfigAOSPA.mk",
+        "vendor/aospa/products/m51/beans.xml",
         "device/qcom/sepolicy_vndr/legacy-um/SEPolicy.mk",
         "hardware/samsung/Android.bp",
         "hardware/samsung/nfc/Android.bp",

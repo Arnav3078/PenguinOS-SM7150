@@ -20,6 +20,9 @@ PRODUCT_BRAND := samsung
 PRODUCT_MODEL := SM-M515F
 PRODUCT_MANUFACTURER := samsung
 
+# Boot animation resolution (1080x2400 panel)
+TARGET_BOOT_ANIMATION_RES := 1080
+
 # Use the latest approved GMS/stock identifiers (M51 latest stock Android 12)
 PRODUCT_GMS_CLIENTID_BASE := android-samsung
 

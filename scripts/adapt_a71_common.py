@@ -127,6 +127,14 @@ def ensure_qcom_display_namespace(aosp_root: Path) -> None:
             print(f"Created stub namespace at {display_ns_bp}")
 
 
+def ensure_barista_beans(aosp_root: Path) -> None:
+    beans_path = aosp_root / "vendor" / "aospa" / "products" / "m51" / "beans.xml"
+    if (aosp_root / "vendor" / "aospa").is_dir() and not beans_path.exists():
+        beans_path.parent.mkdir(parents=True, exist_ok=True)
+        beans_path.write_text('<?xml version="1.0" encoding="utf-8"?>\n<manifest />\n', encoding="utf-8", newline="\n")
+        print(f"Created barista manifest stub at {beans_path}")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("aosp_root", type=Path, help="Path to synced AOSP/PenguinOS root")
@@ -141,6 +149,7 @@ def main() -> int:
     adapt_common_mk(common_dir / "common.mk")
     adapt_sepolicy(common_dir)
     ensure_qcom_display_namespace(args.aosp_root)
+    ensure_barista_beans(args.aosp_root)
     return 0
 
 
