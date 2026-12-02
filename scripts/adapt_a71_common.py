@@ -159,6 +159,45 @@ def adapt_qcom_caf_common(aosp_root: Path) -> None:
             print(f"Removed duplicate {sub_bp}")
 
 
+def adapt_soong_namespaces(aosp_root: Path) -> None:
+    """Remove absent or global-namespace imports from LineageOS Android.bp files."""
+    bp_import_removals: dict[Path, tuple[str, ...]] = {
+        aosp_root / "vendor" / "samsung" / "m51" / "Android.bp": (
+            "vendor/qcom/opensource/commonsys/display",
+            "vendor/qcom/opensource/commonsys-intf/display",
+        ),
+        aosp_root / "vendor" / "samsung" / "a71-common" / "Android.bp": (
+            "hardware/qcom-caf/wlan",
+            "vendor/qcom/opensource/dataservices",
+            "vendor/qcom/opensource/commonsys/display",
+            "vendor/qcom/opensource/commonsys-intf/display",
+        ),
+        aosp_root / "hardware" / "qcom-caf" / "sm8150" / "Android.bp": (
+            "vendor/qcom/opensource/commonsys-intf/display",
+        ),
+        aosp_root / "hardware" / "samsung" / "Android.bp": (
+            "hardware/google/pixel/usb",
+        ),
+    }
+
+    for bp_path, targets in bp_import_removals.items():
+        if not bp_path.exists():
+            continue
+        text = bp_path.read_text(encoding="utf-8")
+        updated = text
+        for ns in targets:
+            updated = re.sub(rf'^\s*"{re.escape(ns)}",?\n', "", updated, flags=re.MULTILINE)
+        if updated != text:
+            bp_path.write_text(updated, encoding="utf-8", newline="\n")
+            print(f"Cleaned namespace imports in {bp_path}")
+
+    # hardware/samsung/aidl/usb/gadget depends on hardware/google/pixel/usb (unused by M51)
+    pixel_usb_gadget_bp = aosp_root / "hardware" / "samsung" / "aidl" / "usb" / "gadget" / "Android.bp"
+    if pixel_usb_gadget_bp.exists():
+        pixel_usb_gadget_bp.unlink()
+        print(f"Removed unused {pixel_usb_gadget_bp}")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("aosp_root", type=Path, help="Path to synced AOSP/PenguinOS root")
@@ -174,6 +213,7 @@ def main() -> int:
     adapt_sepolicy(common_dir)
     adapt_qcom_caf_common(args.aosp_root)
     ensure_qcom_display_namespace(args.aosp_root)
+    adapt_soong_namespaces(args.aosp_root)
     ensure_barista_beans(args.aosp_root)
     return 0
 
