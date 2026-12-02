@@ -184,6 +184,15 @@ def adapt_qcom_caf_common(aosp_root: Path) -> None:
         kernel_bp.write_text(kernel_androidbp.read_text(encoding="utf-8"), encoding="utf-8", newline="\n")
         print(f"Activated {kernel_bp} from {kernel_androidbp}")
 
+    # Rename C23 keyword 'constexpr' in Linux 4.14 scripts/unifdef.c for Clang C23 host compilation
+    unifdef_c = kernel_dir / "scripts" / "unifdef.c"
+    if unifdef_c.exists():
+        text = unifdef_c.read_text(encoding="utf-8")
+        updated = re.sub(r"\bconstexpr\b", "is_constexpr", text)
+        if updated != text:
+            unifdef_c.write_text(updated, encoding="utf-8", newline="\n")
+            print(f"Fixed C23 'constexpr' keyword collision in {unifdef_c}")
+
     # Synthesize m51_defconfig for LostPrime kernel (sdmmagpie_defconfig + m51.config + ThinLTO + A17 PSI/MEMCG)
     configs_dir = kernel_dir / "arch" / "arm64" / "configs"
     base_defconfig = configs_dir / "sdmmagpie_defconfig"
