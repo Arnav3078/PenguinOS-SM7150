@@ -451,6 +451,47 @@ def adapt_soong_namespaces(aosp_root: Path) -> None:
             print(f"Removed duplicate mountpoint targets from {board_common_mk}")
 
 
+def adapt_hw_samsung_camera(aosp_root: Path) -> None:
+    """Fix Samsung camera common helper against Samsung's camera_common.h struct."""
+    cam_mod = aosp_root / "hardware" / "samsung" / "aidl" / "camera" / "common" / "CameraModule.cpp"
+    if cam_mod.is_symlink():
+        target = cam_mod.resolve()
+        if not target.exists():
+            return
+        content = target.read_text(encoding="utf-8")
+        cam_mod.unlink()
+        cam_mod.write_text(content, encoding="utf-8", newline="\n")
+        print(f"Materialized {cam_mod} from symlink")
+    elif cam_mod.exists():
+        content = cam_mod.read_text(encoding="utf-8")
+    else:
+        return
+
+    old_block = (
+        "    int ret;\n"
+        "    if (getModuleApiVersion() >= CAMERA_MODULE_API_VERSION_2_5 &&\n"
+        "            mModule->get_camera_device_version != NULL) {\n"
+        "        ret = mModule->get_camera_device_version(cameraId, version);\n"
+        "    } else {\n"
+        "        struct camera_info info;\n"
+        "        ret = getCameraInfo(cameraId, &info);\n"
+        "        if (ret == OK) {\n"
+        "            *version = info.device_version;\n"
+        "        }\n"
+        "    }"
+    )
+    new_block = (
+        "    struct camera_info info;\n"
+        "    int ret = getCameraInfo(cameraId, &info);\n"
+        "    if (ret == OK) {\n"
+        "        *version = info.device_version;\n"
+        "    }"
+    )
+    if old_block in content:
+        cam_mod.write_text(content.replace(old_block, new_block, 1), encoding="utf-8", newline="\n")
+        print(f"Removed AOSP get_camera_device_version usage from {cam_mod}")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("aosp_root", type=Path, help="Path to synced AOSP/PenguinOS root")
@@ -467,6 +508,7 @@ def main() -> int:
     adapt_qcom_caf_common(args.aosp_root)
     ensure_qcom_display_namespace(args.aosp_root)
     adapt_soong_namespaces(args.aosp_root)
+    adapt_hw_samsung_camera(args.aosp_root)
     ensure_barista_beans(args.aosp_root)
     return 0
 
