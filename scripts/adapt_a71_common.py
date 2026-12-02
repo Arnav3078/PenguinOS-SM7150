@@ -136,20 +136,61 @@ def ensure_barista_beans(aosp_root: Path) -> None:
 
 
 def adapt_qcom_caf_common(aosp_root: Path) -> None:
+    # Enable kernel/samsung/a71's standalone UAPI qti_kernel_headers blueprint in AOSPA
+    kernel_dir = aosp_root / "kernel" / "samsung" / "a71"
+    kernel_androidbp = kernel_dir / "Androidbp"
+    kernel_bp = kernel_dir / "Android.bp"
+    if kernel_androidbp.exists():
+        kernel_bp.write_text(kernel_androidbp.read_text(encoding="utf-8"), encoding="utf-8", newline="\n")
+        print(f"Activated {kernel_bp} from {kernel_androidbp}")
+
     qcom_caf_common = aosp_root / "hardware" / "qcom-caf" / "common"
     if not qcom_caf_common.is_dir():
         return
 
-    # Keep only unique kernel headers and qtiaudio config defaults; drop rfs_*/mountpoint/prebuilt_hidl
-    # modules that duplicate AOSPA's device/qcom/common/Android.bp.
+    # Provide non-colliding alias header libs backed by kernel/samsung/a71's qti_kernel_headers
+    # and keep qtiaudio config defaults; drop rfs_*/mountpoint/prebuilt_hidl/qti_kernel_headers.
     bp_path = qcom_caf_common / "Android.bp"
     if bp_path.exists():
-        text = bp_path.read_text(encoding="utf-8")
-        marker = "\ninstall_symlink {"
-        if marker in text:
-            trimmed = text.split(marker, 1)[0].rstrip() + "\n"
-            bp_path.write_text(trimmed, encoding="utf-8", newline="\n")
-            print(f"Trimmed duplicate modules from {bp_path}")
+        alias_names = (
+            "audio_kernel_headers",
+            "qti_audio_kernel_uapi",
+            "qti_display_kernel_headers",
+            "qti_ipa_kernel_headers",
+            "smmu_proxy_uapi_header",
+        )
+        blocks = [
+            "// Adapted for PenguinOS (backed by kernel/samsung/a71 qti_kernel_headers)",
+            *(
+                f'cc_library_headers {{\n'
+                f'    name: "{name}",\n'
+                f'    header_libs: ["qti_kernel_headers"],\n'
+                f'    export_header_lib_headers: ["qti_kernel_headers"],\n'
+                f'    vendor_available: true,\n'
+                f'    recovery_available: true,\n'
+                f'}}'
+                for name in alias_names
+            ),
+            'soong_config_module_type {\n'
+            '    name: "android_hardware_qtiaudio_config_default",\n'
+            '    module_type: "cc_defaults",\n'
+            '    config_namespace: "android_hardware_audio",\n'
+            '    bool_variables: [\n'
+            '        "run_64bit",\n'
+            '    ],\n'
+            '    properties: ["compile_multilib"],\n'
+            '}\n\n'
+            'android_hardware_qtiaudio_config_default {\n'
+            '    name: "android_hardware_qtiaudio_config_defaults",\n'
+            '    soong_config_variables: {\n'
+            '        run_64bit: {\n'
+            '            compile_multilib: "64",\n'
+            '        },\n'
+            '    },\n'
+            '}',
+        ]
+        bp_path.write_text("\n\n".join(blocks) + "\n", encoding="utf-8", newline="\n")
+        print(f"Rewrote {bp_path} without Lineage generated_kernel_header_defaults or duplicate modules")
 
     # Remove sub-modules duplicated by device/qcom/vendor-common and vendor/qcom/*
     for sub in ("fwk-detect", "memtrack", "nqnfcinfo"):
