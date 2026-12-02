@@ -293,8 +293,8 @@ def adapt_qcom_caf_common(aosp_root: Path) -> None:
             "          'linux/posix_types.h', 'linux/prctl.h', 'linux/ptrace.h', 'linux/resource.h',\n"
             "          'linux/sched.h', 'linux/seccomp.h', 'linux/sem.h', 'linux/shm.h',\n"
             "          'linux/signal.h', 'linux/sockios.h', 'linux/stat.h', 'linux/stddef.h',\n"
-            "          'linux/time.h', 'linux/time_types.h', 'linux/timex.h', 'linux/types.h',\n"
-            "          'linux/udp.h', 'linux/unistd.h', 'linux/wait.h',\n"
+            "          'linux/thermal.h', 'linux/time.h', 'linux/time_types.h', 'linux/timex.h',\n"
+            "          'linux/types.h', 'linux/udp.h', 'linux/unistd.h', 'linux/wait.h',\n"
             "      ]\n"
             "      if os.path.exists(os.path.join(module_dir, generic_prefix, h))\n"
             "  ]\n"
@@ -618,6 +618,80 @@ def adapt_hw_samsung_camera(aosp_root: Path) -> None:
         print(f"Removed AOSP get_camera_device_version usage from {cam_mod}")
 
 
+def adapt_deprecated_ota(aosp_root: Path) -> None:
+    """Restore removed ExtractPackageRecursive helper inline for bootable/deprecated-ota."""
+    install_cpp = aosp_root / "bootable" / "deprecated-ota" / "updater" / "install.cpp"
+    if not install_cpp.exists():
+        return
+    content = install_cpp.read_text(encoding="utf-8")
+    inc = '#include "otautil/ziputil.h"\n'
+    if inc not in content:
+        return
+    helper = (
+        "// Inline ExtractPackageRecursive (removed from AOSP 17 libotautil)\n"
+        "static bool ExtractPackageRecursive(ZipArchiveHandle zip, const std::string& zip_path,\n"
+        "                                    const std::string& dest_path,\n"
+        "                                    const struct utimbuf* timestamp,\n"
+        "                                    struct selabel_handle* sehnd) {\n"
+        "  if (!zip_path.empty() && zip_path[0] == '/') {\n"
+        '    LOG(ERROR) << "ExtractPackageRecursive(): zip_path must be relative: " << zip_path;\n'
+        "    return false;\n"
+        "  }\n"
+        "  if (dest_path.empty() || dest_path[0] != '/') {\n"
+        '    LOG(ERROR) << "ExtractPackageRecursive(): dest_path must be absolute: " << dest_path;\n'
+        "    return false;\n"
+        "  }\n"
+        "  std::string target_dir = dest_path.back() == '/' ? dest_path : dest_path + '/';\n"
+        "  std::string prefix_path = (!zip_path.empty() && zip_path.back() != '/') ? zip_path + '/' : zip_path;\n"
+        "  void* cookie = nullptr;\n"
+        '  if (StartIteration(zip, &cookie, prefix_path, "") != 0) {\n'
+        '    LOG(ERROR) << "failed to start iterating zip entries.";\n'
+        "    return false;\n"
+        "  }\n"
+        "  std::unique_ptr<void, decltype(&EndIteration)> guard(cookie, EndIteration);\n"
+        "  ZipEntry64 entry;\n"
+        "  std::string name;\n"
+        "  constexpr mode_t kUnzipDirMode = 0755;\n"
+        "  constexpr mode_t kUnzipFileMode = 0644;\n"
+        "  while (Next(cookie, &entry, &name) == 0) {\n"
+        "    CHECK_LE(prefix_path.size(), name.size());\n"
+        "    std::string path = target_dir + name.substr(prefix_path.size());\n"
+        "    if (path.back() == '/') continue;\n"
+        "    if (mkdir_recursively(path, kUnzipDirMode, true, sehnd) != 0) {\n"
+        '      LOG(ERROR) << "failed to create dir for " << path;\n'
+        "      return false;\n"
+        "    }\n"
+        "    char* secontext = nullptr;\n"
+        "    if (sehnd) {\n"
+        "      selabel_lookup(sehnd, &secontext, path.c_str(), kUnzipFileMode);\n"
+        "      setfscreatecon(secontext);\n"
+        "    }\n"
+        "    android::base::unique_fd fd(open(path.c_str(), O_CREAT | O_WRONLY | O_TRUNC, kUnzipFileMode));\n"
+        "    if (secontext) {\n"
+        "      freecon(secontext);\n"
+        "      setfscreatecon(nullptr);\n"
+        "    }\n"
+        "    if (fd == -1) {\n"
+        '      PLOG(ERROR) << "Can\'t create target file \\"" << path << "\\"";\n'
+        "      return false;\n"
+        "    }\n"
+        "    int32_t err = ExtractEntryToFile(zip, &entry, fd);\n"
+        "    if (err != 0) {\n"
+        '      LOG(ERROR) << "Error extracting \\"" << path << "\\": " << ErrorCodeString(err);\n'
+        "      return false;\n"
+        "    }\n"
+        "    if (fsync(fd) != 0 || (timestamp != nullptr && utime(path.c_str(), timestamp) != 0)) {\n"
+        '      PLOG(ERROR) << "Error finalizing \\"" << path << "\\"";\n'
+        "      return false;\n"
+        "    }\n"
+        "  }\n"
+        "  return true;\n"
+        "}\n"
+    )
+    install_cpp.write_text(content.replace(inc, helper, 1), encoding="utf-8", newline="\n")
+    print(f"Inlined ExtractPackageRecursive in {install_cpp}")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("aosp_root", type=Path, help="Path to synced AOSP/PenguinOS root")
@@ -635,6 +709,7 @@ def main() -> int:
     ensure_qcom_display_namespace(args.aosp_root)
     adapt_soong_namespaces(args.aosp_root)
     adapt_hw_samsung_camera(args.aosp_root)
+    adapt_deprecated_ota(args.aosp_root)
     ensure_barista_beans(args.aosp_root)
     return 0
 
