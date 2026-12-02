@@ -6,6 +6,8 @@
 
 -include device/samsung/a71-common/BoardConfigCommon.mk
 
+DEVICE_PATH := device/samsung/m51
+
 # Sepolicy (msmsteppe lives in lineage-24.0-legacy-um; exclude duplicate AOSPA sepolicy_vndr)
 TARGET_EXCLUDE_QCOM_SEPOLICY := true
 TARGET_SEPOLICY_DIR := msmsteppe
@@ -13,8 +15,6 @@ BOARD_VENDOR_SEPOLICY_DIRS += $(DEVICE_PATH)/sepolicy/vendor
 
 # Include AOSPA / PenguinOS board configuration (QCOM, Kernel, Soong)
 include vendor/aospa/target/board/BoardConfigAOSPA.mk
-
-DEVICE_PATH := device/samsung/m51
 
 # Assert
 TARGET_OTA_ASSERT_DEVICE := m51
@@ -33,9 +33,6 @@ KERNEL_LLVM_SUPPORT := true
 
 # NFC
 TARGET_HAVE_SEC_NFC := true
-
-# Page size: SM7150 / Linux 4.14 requires 4 KB pages
-PRODUCT_MAX_PAGE_SIZE_SUPPORTED := 4096
 
 # Properties
 TARGET_PRODUCT_PROP += $(DEVICE_PATH)/product.prop
