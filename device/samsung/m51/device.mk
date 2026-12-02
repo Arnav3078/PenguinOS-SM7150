@@ -38,7 +38,6 @@ PRODUCT_PACKAGES += \
 # Soong Namespaces
 PRODUCT_SOONG_NAMESPACES += \
     $(DEVICE_PATH) \
-    hardware/qcom/wlan/qcwcn/wpa_supplicant_8_lib \
     vendor/qcom/opensource/display \
 
 # Get non-open-source specific aspects

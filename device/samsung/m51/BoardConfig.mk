@@ -16,6 +16,10 @@ BOARD_VENDOR_SEPOLICY_DIRS += $(DEVICE_PATH)/sepolicy/vendor
 # Kernel image must be set before legacy_definitions.mk (avoid Image.gz-dtb forcing APPEND_DTB=true)
 BOARD_KERNEL_IMAGE_NAME := Image.gz
 
+# WiFi (match AOSPA qti-wlan.mk explicit namespace syntax to avoid Kati/Soong duplicate)
+BOARD_HOSTAPD_PRIVATE_LIB := //hardware/qcom/wlan/qcwcn/wpa_supplicant_8_lib:lib_driver_cmd_$(BOARD_WLAN_DEVICE)
+BOARD_WPA_SUPPLICANT_PRIVATE_LIB := //hardware/qcom/wlan/qcwcn/wpa_supplicant_8_lib:lib_driver_cmd_$(BOARD_WLAN_DEVICE)
+
 # Include AOSPA / PenguinOS board configuration (QCOM, Kernel, Soong)
 include vendor/aospa/target/board/BoardConfigAOSPA.mk
 
