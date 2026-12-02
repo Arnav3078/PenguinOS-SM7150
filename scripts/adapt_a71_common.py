@@ -619,16 +619,62 @@ def adapt_hw_samsung_camera(aosp_root: Path) -> None:
 
 
 def adapt_deprecated_ota(aosp_root: Path) -> None:
-    """Restore removed ExtractPackageRecursive helper inline for bootable/deprecated-ota."""
-    install_cpp = aosp_root / "bootable" / "deprecated-ota" / "updater" / "install.cpp"
+    """Restore removed ExtractPackageRecursive & dirUnlinkHierarchy helpers for deprecated-ota."""
+    ota_dir = aosp_root / "bootable" / "deprecated-ota"
+    install_cpp = ota_dir / "updater" / "install.cpp"
     if not install_cpp.exists():
         return
+    if (ota_dir / ".git").exists():
+        subprocess.run(
+            ["git", "-C", str(ota_dir), "checkout", "--", "updater/install.cpp"],
+            check=False,
+        )
     content = install_cpp.read_text(encoding="utf-8")
     inc = '#include "otautil/ziputil.h"\n'
     if inc not in content:
         return
     helper = (
-        "// Inline ExtractPackageRecursive (removed from AOSP 17 libotautil)\n"
+        "#include <dirent.h>\n"
+        "#include <limits.h>\n\n"
+        "// Inline helpers removed from AOSP 17 libotautil\n"
+        "static int dirUnlinkHierarchy(const char* path) {\n"
+        "  struct stat st;\n"
+        "  if (lstat(path, &st) < 0) {\n"
+        "    return -1;\n"
+        "  }\n"
+        "  if (!S_ISDIR(st.st_mode)) {\n"
+        "    return unlink(path);\n"
+        "  }\n"
+        "  DIR* dir = opendir(path);\n"
+        "  if (dir == nullptr) {\n"
+        "    return -1;\n"
+        "  }\n"
+        "  int fail = 0;\n"
+        "  errno = 0;\n"
+        "  struct dirent* de;\n"
+        "  while ((de = readdir(dir)) != nullptr) {\n"
+        '    if (strcmp(de->d_name, "..") == 0 || strcmp(de->d_name, ".") == 0) {\n'
+        "      continue;\n"
+        "    }\n"
+        "    char dn[PATH_MAX];\n"
+        '    snprintf(dn, sizeof(dn), "%s/%s", path, de->d_name);\n'
+        "    if (dirUnlinkHierarchy(dn) < 0) {\n"
+        "      fail = 1;\n"
+        "      break;\n"
+        "    }\n"
+        "    errno = 0;\n"
+        "  }\n"
+        "  if (fail || errno < 0) {\n"
+        "    int save = errno;\n"
+        "    closedir(dir);\n"
+        "    errno = save;\n"
+        "    return -1;\n"
+        "  }\n"
+        "  if (closedir(dir) < 0) {\n"
+        "    return -1;\n"
+        "  }\n"
+        "  return rmdir(path);\n"
+        "}\n\n"
         "static bool ExtractPackageRecursive(ZipArchiveHandle zip, const std::string& zip_path,\n"
         "                                    const std::string& dest_path,\n"
         "                                    const struct utimbuf* timestamp,\n"
@@ -656,7 +702,9 @@ def adapt_deprecated_ota(aosp_root: Path) -> None:
         "  while (Next(cookie, &entry, &name) == 0) {\n"
         "    CHECK_LE(prefix_path.size(), name.size());\n"
         "    std::string path = target_dir + name.substr(prefix_path.size());\n"
-        "    if (path.back() == '/') continue;\n"
+        "    if (path.back() == '/') {\n"
+        "      continue;\n"
+        "    }\n"
         "    if (mkdir_recursively(path, kUnzipDirMode, true, sehnd) != 0) {\n"
         '      LOG(ERROR) << "failed to create dir for " << path;\n'
         "      return false;\n"
@@ -689,7 +737,7 @@ def adapt_deprecated_ota(aosp_root: Path) -> None:
         "}\n"
     )
     install_cpp.write_text(content.replace(inc, helper, 1), encoding="utf-8", newline="\n")
-    print(f"Inlined ExtractPackageRecursive in {install_cpp}")
+    print(f"Inlined ExtractPackageRecursive & dirUnlinkHierarchy in {install_cpp}")
 
 
 def main() -> int:
