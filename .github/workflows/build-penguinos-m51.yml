@@ -157,6 +157,8 @@ jobs:
           rm -rf "$AOSP_DIR/cts" "$AOSP_DIR/vendor/gms" "$AOSP_DIR/vendor/google/pixel" 2>/dev/null || true
           echo "=== Top directories by size ==="
           du -sh "$AOSP_DIR"/* 2>/dev/null | sort -hr | head -n 20 || true
+          echo "=== Largest prebuilts & external subdirectories ==="
+          du -sh "$AOSP_DIR"/prebuilts/* "$AOSP_DIR"/prebuilts/clang/host/linux-x86/* "$AOSP_DIR"/external/* 2>/dev/null | sort -hr | head -n 35 || true
           echo "=== Disk usage AFTER .repo prune ==="
           df -h
 

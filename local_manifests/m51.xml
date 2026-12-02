@@ -13,12 +13,14 @@
   <remove-project name="LineageOS/android_external_chromium-webview_prebuilt_x86" />
   <remove-project name="LineageOS/android_external_chromium-webview_prebuilt_x86_64" />
 
-  <!-- Huge CTS / Cuttlefish / Emulator suites unused for device ROM build -->
+  <!-- Huge CTS / Cuttlefish / Emulator / Non-Linux host tools unused for ROM build -->
   <remove-project name="platform/cts" />
   <remove-project name="device/google/cuttlefish" />
   <remove-project name="device/google/cuttlefish_prebuilts" />
   <remove-project name="device/google/cuttlefish_vmm" />
   <remove-project name="platform/prebuilts/android-emulator" />
+  <remove-project name="platform/prebuilts/bazel/darwin-x86_64" />
+  <remove-project name="platform/prebuilts/gcc/linux-x86/host/x86_64-w64-mingw32-4.8" />
 
   <!-- Replace AOSP NFC & AOSPA sepolicy_vndr with Samsung/legacy-um (msmsteppe) -->
   <remove-project name="platform/hardware/samsung/nfc" />
