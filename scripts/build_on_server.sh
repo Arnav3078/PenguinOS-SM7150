@@ -13,17 +13,24 @@ CCACHE_DIR="${CCACHE_DIR:-$HOME/.ccache_penguinos}"
 JOBS="${JOBS:-$(nproc)}"
 
 echo "=== Server Environment ==="
+ulimit -n 65536 2>/dev/null || ulimit -n 16384 2>/dev/null || true
 uname -a
 nproc
 free -h
 df -h "$HOME"
 
-# Ensure repo tool exists
+# Ensure repo tool and ARM32 cross-compile aliases exist
 mkdir -p "$HOME/.local/bin"
 export PATH="$HOME/.local/bin:$PATH"
 if ! command -v repo >/dev/null 2>&1; then
     curl -fsSL https://storage.googleapis.com/git-repo-downloads/repo -o "$HOME/.local/bin/repo"
     chmod a+x "$HOME/.local/bin/repo"
+fi
+if ! command -v arm-linux-gnueabi-gcc >/dev/null 2>&1 && command -v arm-none-eabi-gcc >/dev/null 2>&1; then
+    for tool in /usr/bin/arm-none-eabi-*; do
+        base="$(basename "$tool")"
+        ln -sf "$tool" "$HOME/.local/bin/${base/arm-none-eabi-/arm-linux-gnueabi-}"
+    done
 fi
 
 # Ensure git identity & LFS
