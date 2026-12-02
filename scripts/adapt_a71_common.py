@@ -23,6 +23,11 @@ def adapt_board_config_common(path: Path) -> None:
 
     # Remove stray Unicode LRM if present in upstream a71-common
     text = text.replace("\u200e", "")
+    lrm_board_info = path.parent / "\u200eboard-info.txt"
+    clean_board_info = path.parent / "board-info.txt"
+    if lrm_board_info.exists() and not clean_board_info.exists():
+        clean_board_info.write_bytes(lrm_board_info.read_bytes())
+        print(f"Copied {lrm_board_info} -> {clean_board_info}")
 
     # Guard Lineage-only BoardConfigReservedSize.mk (idempotent across repeated runs)
     text = re.sub(
