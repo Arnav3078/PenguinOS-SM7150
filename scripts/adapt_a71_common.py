@@ -193,15 +193,33 @@ def adapt_qcom_caf_common(aosp_root: Path) -> None:
             unifdef_c.write_text(updated, encoding="utf-8", newline="\n")
             print(f"Fixed C23 'constexpr' keyword collision in {unifdef_c}")
 
+    # Disable uninitialized KernelSU submodule hooks so non-KSU defconfig & Kbuild succeed cleanly
+    drivers_kconfig = kernel_dir / "drivers" / "Kconfig"
+    if drivers_kconfig.exists():
+        text = drivers_kconfig.read_text(encoding="utf-8")
+        updated = text.replace('source "drivers/kernelsu/Kconfig"\n', '# source "drivers/kernelsu/Kconfig"\n')
+        if updated != text:
+            drivers_kconfig.write_text(updated, encoding="utf-8", newline="\n")
+            print(f"Disabled missing KernelSU Kconfig in {drivers_kconfig}")
+
+    drivers_makefile = kernel_dir / "drivers" / "Makefile"
+    if drivers_makefile.exists():
+        text = drivers_makefile.read_text(encoding="utf-8")
+        updated = re.sub(r"^obj-.*kernelsu/.*\n", "", text, flags=re.MULTILINE)
+        if updated != text:
+            drivers_makefile.write_text(updated, encoding="utf-8", newline="\n")
+            print(f"Disabled missing kernelsu/ in {drivers_makefile}")
+
     # Synthesize m51_defconfig for LostPrime kernel (sdmmagpie_defconfig + m51.config + ThinLTO + A17 PSI/MEMCG)
     configs_dir = kernel_dir / "arch" / "arm64" / "configs"
     base_defconfig = configs_dir / "sdmmagpie_defconfig"
     m51_fragment = configs_dir / "m51.config"
     m51_defconfig = configs_dir / "m51_defconfig"
     if base_defconfig.exists() and m51_fragment.exists():
+        base_clean = re.sub(r"^(?:# )?CONFIG_KSU.*\n", "", base_defconfig.read_text(encoding="utf-8"), flags=re.MULTILINE).rstrip()
         combined = "\n".join(
             [
-                base_defconfig.read_text(encoding="utf-8").rstrip(),
+                base_clean,
                 "",
                 "# === LostPrime m51.config fragment ===",
                 m51_fragment.read_text(encoding="utf-8").rstrip(),
