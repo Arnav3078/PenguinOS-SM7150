@@ -12,9 +12,19 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 
-def run(cmd: list[str], cwd: Path, check: bool = True) -> subprocess.CompletedProcess:
+def run(
+    cmd: list[str],
+    cwd: Path,
+    check: bool = True,
+    timeout: int | None = None,
+    env: dict[str, str] | None = None,
+) -> subprocess.CompletedProcess:
     print(f"+ {' '.join(cmd)}", flush=True)
-    return subprocess.run(cmd, cwd=str(cwd), check=check)
+    try:
+        return subprocess.run(cmd, cwd=str(cwd), check=check, timeout=timeout, env=env)
+    except subprocess.TimeoutExpired:
+        print(f"WARN: command timed out after {timeout}s", flush=True)
+        return subprocess.CompletedProcess(cmd, returncode=124)
 
 
 def get_project_paths(aosp_dir: Path) -> list[str]:
@@ -89,24 +99,47 @@ def main() -> int:
         print("ERROR: repo list -p returned 0 projects", file=sys.stderr)
         return 1
 
-    nproc = str(os.cpu_count() or 4)
+    sync_env = os.environ.copy()
+    sync_env["GIT_TERMINAL_PROMPT"] = "0"
+    sync_env["GIT_HTTP_LOW_SPEED_LIMIT"] = "1000"
+    sync_env["GIT_HTTP_LOW_SPEED_TIME"] = "45"
+
+    def clean_locks() -> None:
+        projects_dir = aosp_dir / ".repo" / "projects"
+        if projects_dir.exists():
+            for lock in projects_dir.rglob("*.lock"):
+                lock.unlink(missing_ok=True)
+
+    def sync_slice(slice_paths: list[str], jobs: int, timeout_sec: int) -> bool:
+        cmd = [
+            "repo", "sync", "-c", "--no-tags", "--no-clone-bundle",
+            "--optimized-fetch", "--force-sync", f"-j{jobs}", *slice_paths
+        ]
+        res = run(cmd, cwd=aosp_dir, check=False, timeout=timeout_sec, env=sync_env)
+        if res.returncode != 0:
+            clean_locks()
+        return res.returncode == 0
+
+    nproc = max(2, min(6, os.cpu_count() or 4))
     batches = [paths[i : i + args.batch_size] for i in range(0, total, args.batch_size)]
     print(f"Syncing {total} projects in {len(batches)} batches (batch_size={args.batch_size})...", flush=True)
 
     for idx, batch in enumerate(batches, 1):
         print(f"\n=== Sync batch {idx}/{len(batches)} ({len(batch)} projects) ===", flush=True)
-        cmd = [
-            "repo", "sync", "-c", "--no-tags", "--no-clone-bundle",
-            "--optimized-fetch", "--force-sync", f"-j{nproc}", *batch
-        ]
-        res = run(cmd, cwd=aosp_dir, check=False)
-        if res.returncode != 0:
-            print("Batch sync failed, retrying with -j4...", flush=True)
-            retry_cmd = [
-                "repo", "sync", "-c", "--no-tags", "--no-clone-bundle",
-                "--optimized-fetch", "--force-sync", "-j4", *batch
-            ]
-            run(retry_cmd, cwd=aosp_dir, check=True)
+        ok = sync_slice(batch, jobs=nproc, timeout_sec=720)
+        if not ok:
+            print("Batch sync failed/stalled, retrying with -j2...", flush=True)
+            ok = sync_slice(batch, jobs=2, timeout_sec=720)
+        if not ok:
+            print("Retrying batch in 20-project sub-chunks with -j2...", flush=True)
+            for sub_i in range(0, len(batch), 20):
+                sub = batch[sub_i : sub_i + 20]
+                if not sync_slice(sub, jobs=2, timeout_sec=360):
+                    # Last-chance individual retry for any single slow repo
+                    for single in sub:
+                        if not sync_slice([single], jobs=1, timeout_sec=300):
+                            print(f"ERROR: failed to sync {single}", file=sys.stderr)
+                            return 1
 
         clear_repo_objects(aosp_dir)
         run(["df", "-h", "/"], cwd=aosp_dir, check=False)
