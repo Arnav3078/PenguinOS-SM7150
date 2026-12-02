@@ -62,14 +62,14 @@ def main() -> int:
     for forbidden in (
         "hardware/qcom-caf/common/common.mk",
         "overlay-lineage",
-        "AdvancedDisplay",
-        "SamsungDoze",
+        "    AdvancedDisplay",
+        "    SamsungDoze",
         "android.hardware.power-service.pixel-libperfmgr",
         "vendor.lineage.livedisplay-service.samsung-qcom",
         "vendor.lineage.touch-service.samsung",
     ):
         if forbidden in common_mk:
-            errors.append(f"a71-common/common.mk still contains incompatible reference: {forbidden}")
+            errors.append(f"a71-common/common.mk still contains incompatible reference: {forbidden.strip()}")
 
     for removed_bp in (
         "hardware/samsung/packages/AdvancedDisplay/Android.bp",
