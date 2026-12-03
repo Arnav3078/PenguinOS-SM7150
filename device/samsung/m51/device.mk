@@ -54,10 +54,8 @@ $(call soong_config_set,qtidisplay,gralloc4,true)
 PRODUCT_OTA_ENFORCE_VINTF_KERNEL_REQUIREMENTS := false
 
 # Override uname version seen by NetBpfLoad/BpfHandler for LostPrime 4.14 + 5.4 BPF backport
-# Also mirror auditd avc denials to dmesg/console-ramoops for bring-up debugging
 PRODUCT_SYSTEM_PROPERTIES += \
-    ro.bpf.kver_override=5.4.186 \
-    ro.logd.auditd.dmesg=true
+    ro.bpf.kver_override=5.4.186
 
 # Get non-open-source specific aspects
 $(call inherit-product, vendor/samsung/m51/m51-vendor.mk)
