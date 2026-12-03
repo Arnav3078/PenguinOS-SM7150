@@ -38,7 +38,7 @@ PRODUCT_PACKAGES += \
 # Soong Namespaces
 PRODUCT_SOONG_NAMESPACES += \
     $(DEVICE_PATH) \
-    hardware/qcom-caf/sm8150 \
+    hardware/qcom-caf/sm8150/display \
     vendor/qcom/opensource/display \
 
 # Linux 4.14 RmNet data netlink API for stock QCOM blobs (adpl, etc.)

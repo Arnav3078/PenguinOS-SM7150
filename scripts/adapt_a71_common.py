@@ -299,13 +299,14 @@ def adapt_qcom_caf_common(aosp_root: Path) -> None:
             "          'asm-generic/sockios.h', 'asm-generic/stat.h', 'asm-generic/statfs.h',\n"
             "          'asm-generic/swab.h', 'asm-generic/termbits.h', 'asm-generic/termios.h',\n"
             "          'asm-generic/types.h', 'asm-generic/ucontext.h', 'asm-generic/unistd.h',\n"
-            "          'linux/aio_abi.h', 'linux/auxvec.h', 'linux/bpf.h', 'linux/capability.h',\n"
+            "          'linux/aio_abi.h', 'linux/auxvec.h', 'linux/bpf.h', 'linux/byteorder/big_endian.h',\n"
+            "          'linux/byteorder/little_endian.h', 'linux/capability.h',\n"
             "          'linux/const.h', 'linux/elf.h', 'linux/elfcore.h', 'linux/errqueue.h',\n"
             "          'linux/fcntl.h', 'linux/futex.h', 'linux/ipc.h', 'linux/limits.h',\n"
             "          'linux/mman.h', 'linux/msg.h', 'linux/net_tstamp.h', 'linux/poll.h',\n"
             "          'linux/posix_types.h', 'linux/prctl.h', 'linux/ptrace.h', 'linux/resource.h',\n"
             "          'linux/sched.h', 'linux/seccomp.h', 'linux/sem.h', 'linux/shm.h',\n"
-            "          'linux/signal.h', 'linux/sockios.h', 'linux/stat.h', 'linux/stddef.h',\n"
+            "          'linux/signal.h', 'linux/sockios.h', 'linux/stat.h', 'linux/stddef.h', 'linux/swab.h',\n"
             "          'linux/thermal.h', 'linux/time.h', 'linux/time_types.h', 'linux/timex.h',\n"
             "          'linux/types.h', 'linux/udp.h', 'linux/unistd.h', 'linux/wait.h',\n"
             "      ]\n"
@@ -447,6 +448,21 @@ def adapt_qcom_caf_common(aosp_root: Path) -> None:
         )
         m51_defconfig.write_text(combined, encoding="utf-8", newline="\n")
         print(f"Synthesized LostPrime {m51_defconfig} from {base_defconfig.name} + {m51_fragment.name}")
+
+    # Isolate hardware/qcom-caf/sm8150/display into its own soong_namespace so m51 can enable QTI display without pulling sm8150/audio
+    sm8150_display_bp = aosp_root / "hardware" / "qcom-caf" / "sm8150" / "display" / "Android.bp"
+    if sm8150_display_bp.exists():
+        text = sm8150_display_bp.read_text(encoding="utf-8")
+        if "soong_namespace" not in text:
+            ns_block = (
+                "soong_namespace {\n"
+                "    imports: [\n"
+                '        "vendor/qcom/opensource/display",\n'
+                "    ],\n"
+                "}\n\n"
+            )
+            sm8150_display_bp.write_text(ns_block + text, encoding="utf-8", newline="\n")
+            print(f"Added soong_namespace to {sm8150_display_bp}")
 
     qcom_caf_common = aosp_root / "hardware" / "qcom-caf" / "common"
     if not qcom_caf_common.is_dir():
