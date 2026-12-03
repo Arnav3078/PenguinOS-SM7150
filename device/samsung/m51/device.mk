@@ -43,6 +43,9 @@ PRODUCT_SOONG_NAMESPACES += \
 # Linux 4.14 RmNet data netlink API for stock QCOM blobs (adpl, etc.)
 $(call soong_config_set_bool,rmnetctl,old_rmnet_data,true)
 
+# Linux 4.14 legacy /dev/ion ABI for QSEEComAPI / keymaster (Android 17 defaults libion to stub ion.c)
+$(call soong_config_set_bool,libion,legacy_impl,true)
+
 # Android 17 drops Linux 4.14 from framework kernel FCMs; keep HAL VINTF enforcement active
 PRODUCT_OTA_ENFORCE_VINTF_KERNEL_REQUIREMENTS := false
 
