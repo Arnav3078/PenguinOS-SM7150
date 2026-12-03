@@ -1,0 +1,39 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Arnav3078 <arnav3078@users.noreply.github.com>
+Date: Thu, 3 Dec 2026 17:39:00 +0530
+Subject: [PATCH] service: guard BPF ringbuf listeners when pinned ringbuf map is absent
+
+Kernels below 5.8 (e.g. Linux 4.14 with 5.4 BPF backport) lack BPF_MAP_TYPE_RINGBUF,
+so /sys/fs/bpf/netd_shared/map_netd_local_net_note_op_ringbuf and
+map_netd_loopback_access_ringbuf do not exist. Guard both ringbuf consumers in
+ConnectivityService so system_server does not abort in LocalNetEventHandler::GetRingbuf().
+---
+ service/src/com/android/server/ConnectivityService.java | 6 ++++--
+ 1 file changed, 4 insertions(+), 2 deletions(-)
+
+diff --git a/service/src/com/android/server/ConnectivityService.java b/service/src/com/android/server/ConnectivityService.java
+index 1111111..2222222 100644
+--- a/service/src/com/android/server/ConnectivityService.java
++++ b/service/src/com/android/server/ConnectivityService.java
+@@ -2655,7 +2655,8 @@ public class ConnectivityService extends IConnectivityManager.Stub
+                 ? mDeps.makeMultiProxyTracker(mContext, mHandler)
+                 : mDeps.makeProxyTracker(mContext, mHandler);
+ 
+-        if (mDeps.isAtLeastB()) {
++        if (mDeps.isAtLeastB() && new java.io.File(
++                "/sys/fs/bpf/netd_shared/map_netd_local_net_note_op_ringbuf").exists()) {
+             mLocalNetEventListener = mDeps.getLocalNetEventListener(
+                     mContext,
+                     mHandler.getLooper(),
+@@ -5082,7 +5083,8 @@ public class ConnectivityService extends IConnectivityManager.Stub
+             mSatisfiedByLocalNetworkMetrics.start();
+         }
+ 
+-        if (mBpfNetMaps.isLoopbackAccessMetricsEnabled()) {
++        if (mBpfNetMaps.isLoopbackAccessMetricsEnabled() && new java.io.File(
++                "/sys/fs/bpf/netd_shared/map_netd_loopback_access_ringbuf").exists()) {
+             BpfEventPoller.nativeInitLoopbackEventConsumer();
+         }
+ 
+-- 
+2.43.0
