@@ -449,20 +449,22 @@ def adapt_qcom_caf_common(aosp_root: Path) -> None:
         m51_defconfig.write_text(combined, encoding="utf-8", newline="\n")
         print(f"Synthesized LostPrime {m51_defconfig} from {base_defconfig.name} + {m51_fragment.name}")
 
-    # Isolate hardware/qcom-caf/sm8150/display into its own soong_namespace so m51 can enable QTI display without pulling sm8150/audio
+    # Isolate hardware/qcom-caf/sm8150/audio into its own unused soong_namespace (m51 uses audio.sm6150, not sm8150/audio),
+    # and strip any previously injected soong_namespace from sm8150/display/Android.bp so sm8150/media still sees display_headers.
     sm8150_display_bp = aosp_root / "hardware" / "qcom-caf" / "sm8150" / "display" / "Android.bp"
     if sm8150_display_bp.exists():
         text = sm8150_display_bp.read_text(encoding="utf-8")
+        cleaned = re.sub(r"^soong_namespace\s*\{[^}]*\}\s*\n*", "", text, flags=re.DOTALL)
+        if cleaned != text:
+            sm8150_display_bp.write_text(cleaned, encoding="utf-8", newline="\n")
+            print(f"Removed soong_namespace from {sm8150_display_bp}")
+
+    sm8150_audio_bp = aosp_root / "hardware" / "qcom-caf" / "sm8150" / "audio" / "Android.bp"
+    if sm8150_audio_bp.exists():
+        text = sm8150_audio_bp.read_text(encoding="utf-8")
         if "soong_namespace" not in text:
-            ns_block = (
-                "soong_namespace {\n"
-                "    imports: [\n"
-                '        "vendor/qcom/opensource/display",\n'
-                "    ],\n"
-                "}\n\n"
-            )
-            sm8150_display_bp.write_text(ns_block + text, encoding="utf-8", newline="\n")
-            print(f"Added soong_namespace to {sm8150_display_bp}")
+            sm8150_audio_bp.write_text("soong_namespace {}\n\n" + text, encoding="utf-8", newline="\n")
+            print(f"Isolated unused {sm8150_audio_bp} into its own soong_namespace")
 
     qcom_caf_common = aosp_root / "hardware" / "qcom-caf" / "common"
     if not qcom_caf_common.is_dir():
