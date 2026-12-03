@@ -12,6 +12,7 @@ DEVICE_PATH := device/samsung/m51
 TARGET_EXCLUDE_QCOM_SEPOLICY := true
 TARGET_SEPOLICY_DIR := msmsteppe
 BOARD_VENDOR_SEPOLICY_DIRS += $(DEVICE_PATH)/sepolicy/vendor
+PRODUCT_PRIVATE_SEPOLICY_DIRS += $(DEVICE_PATH)/sepolicy/private
 
 # Kernel image must be set before legacy_definitions.mk (avoid Image.gz-dtb forcing APPEND_DTB=true)
 BOARD_KERNEL_IMAGE_NAME := Image.gz

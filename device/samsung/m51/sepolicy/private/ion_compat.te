@@ -1,0 +1,16 @@
+# Restore platform/coredomain ion_device permissions removed in Android 17 for Linux 4.14 /dev/ion
+allow { appdomain -isolated_app_all } ion_device:chr_file r_file_perms;
+allow adbd ion_device:chr_file rw_file_perms;
+allow bootanim ion_device:chr_file rw_file_perms;
+allow cameraserver ion_device:chr_file rw_file_perms;
+allow dumpstate ion_device:chr_file r_file_perms;
+allow fingerprintd ion_device:chr_file r_file_perms;
+allow gatekeeperd ion_device:chr_file r_file_perms;
+allow gpuservice ion_device:chr_file r_file_perms;
+allow hal_codec2_client ion_device:chr_file r_file_perms;
+allow mediaserver ion_device:chr_file r_file_perms;
+allow rs ion_device:chr_file r_file_perms;
+allow shell ion_device:chr_file rw_file_perms;
+allow surfaceflinger ion_device:chr_file r_file_perms;
+allow system_server ion_device:chr_file r_file_perms;
+allow zygote ion_device:chr_file r_file_perms;
