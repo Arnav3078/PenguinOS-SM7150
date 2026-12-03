@@ -440,6 +440,8 @@ def adapt_qcom_caf_common(aosp_root: Path) -> None:
                 "# CONFIG_PSI_DEFAULT_DISABLED is not set",
                 "CONFIG_MEMCG=y",
                 "CONFIG_MEMCG_SWAP=y",
+                "CONFIG_SECCOMP=y",
+                "CONFIG_SECCOMP_FILTER=y",
                 "",
             ]
         )
