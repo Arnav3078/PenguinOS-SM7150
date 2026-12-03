@@ -385,6 +385,19 @@ def adapt_qcom_caf_common(aosp_root: Path) -> None:
             )
             print(f"Regenerated {kernel_resolved / f'gen_headers_{arch}.bp'} from LostPrime UAPI headers")
 
+    # Export LostPrime techpack/audio/include/uapi in qti_kernel_headers for sm8150/audio (audio_effects.h, voice_params.h, etc.)
+    kernel_bp = kernel_resolved / "Android.bp"
+    if kernel_bp.exists():
+        bp_text = kernel_bp.read_text(encoding="utf-8")
+        if "techpack/audio/include/uapi" not in bp_text and 'name: "qti_kernel_headers",' in bp_text:
+            bp_updated = bp_text.replace(
+                '    name: "qti_kernel_headers",\n',
+                '    name: "qti_kernel_headers",\n    export_include_dirs: ["techpack/audio/include/uapi"],\n',
+                1,
+            )
+            kernel_bp.write_text(bp_updated, encoding="utf-8", newline="\n")
+            print(f"Exported techpack/audio/include/uapi in {kernel_bp}")
+
     # Rename C23 keyword 'constexpr' in Linux 4.14 scripts/unifdef.c for Clang C23 host compilation
     unifdef_c = kernel_dir / "scripts" / "unifdef.c"
     if unifdef_c.exists():
@@ -449,8 +462,7 @@ def adapt_qcom_caf_common(aosp_root: Path) -> None:
         m51_defconfig.write_text(combined, encoding="utf-8", newline="\n")
         print(f"Synthesized LostPrime {m51_defconfig} from {base_defconfig.name} + {m51_fragment.name}")
 
-    # Isolate hardware/qcom-caf/sm8150/audio into its own unused soong_namespace (m51 uses audio.sm6150, not sm8150/audio),
-    # and strip any previously injected soong_namespace from sm8150/display/Android.bp so sm8150/media still sees display_headers.
+    # Strip any previously injected soong_namespace from sm8150/display/Android.bp so sm8150/media still sees display_headers.
     sm8150_display_bp = aosp_root / "hardware" / "qcom-caf" / "sm8150" / "display" / "Android.bp"
     if sm8150_display_bp.exists():
         text = sm8150_display_bp.read_text(encoding="utf-8")
@@ -458,13 +470,6 @@ def adapt_qcom_caf_common(aosp_root: Path) -> None:
         if cleaned != text:
             sm8150_display_bp.write_text(cleaned, encoding="utf-8", newline="\n")
             print(f"Removed soong_namespace from {sm8150_display_bp}")
-
-    sm8150_audio_bp = aosp_root / "hardware" / "qcom-caf" / "sm8150" / "audio" / "Android.bp"
-    if sm8150_audio_bp.exists():
-        text = sm8150_audio_bp.read_text(encoding="utf-8")
-        if "soong_namespace" not in text:
-            sm8150_audio_bp.write_text("soong_namespace {}\n\n" + text, encoding="utf-8", newline="\n")
-            print(f"Isolated unused {sm8150_audio_bp} into its own soong_namespace")
 
     qcom_caf_common = aosp_root / "hardware" / "qcom-caf" / "common"
     if not qcom_caf_common.is_dir():
