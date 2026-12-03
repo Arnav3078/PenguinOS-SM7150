@@ -24,6 +24,9 @@ BOARD_WPA_SUPPLICANT_PRIVATE_LIB := //hardware/qcom/wlan/qcwcn/wpa_supplicant_8_
 # Include AOSPA / PenguinOS board configuration (QCOM, Kernel, Soong)
 include vendor/aospa/target/board/BoardConfigAOSPA.mk
 
+# Temporary bring-up: boot permissive so keymaster/init/surfaceflinger avc denials don't block boot
+BOARD_KERNEL_CMDLINE += androidboot.selinux=permissive
+
 # Assert
 TARGET_OTA_ASSERT_DEVICE := m51
 
