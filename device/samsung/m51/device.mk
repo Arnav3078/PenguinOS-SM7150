@@ -47,6 +47,9 @@ $(call soong_config_set_bool,rmnetctl,old_rmnet_data,true)
 # Linux 4.14 legacy /dev/ion ABI for QSEEComAPI / keymaster (Android 17 defaults libion to stub ion.c)
 $(call soong_config_set_bool,libion,legacy_impl,true)
 
+# Enable Gralloc4 (@4.0::IAllocator/default) in hardware/qcom-caf/sm8150/display/gralloc
+$(call soong_config_set,qtidisplay,gralloc4,true)
+
 # Android 17 drops Linux 4.14 from framework kernel FCMs; keep HAL VINTF enforcement active
 PRODUCT_OTA_ENFORCE_VINTF_KERNEL_REQUIREMENTS := false
 
