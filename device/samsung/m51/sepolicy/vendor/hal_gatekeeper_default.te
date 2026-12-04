@@ -1,0 +1,15 @@
+# Allow Samsung Gatekeeper HAL (libskeymaster4device / QSEEComAPI) to access TEE, TZ, EFS, and gatekeeper data
+allow hal_gatekeeper_default mnt_vendor_file:dir r_dir_perms;
+allow hal_gatekeeper_default firmware_file:dir r_dir_perms;
+allow hal_gatekeeper_default firmware_file:file r_file_perms;
+allow hal_gatekeeper_default efs_file:dir r_dir_perms;
+allow hal_gatekeeper_default efs_file:file r_file_perms;
+allow hal_gatekeeper_default efs_file:lnk_file r_file_perms;
+allow hal_gatekeeper_default tee_efs_file:dir create_dir_perms;
+allow hal_gatekeeper_default tee_efs_file:file create_file_perms;
+allow hal_gatekeeper_default gatekeeper_efs_file:dir create_dir_perms;
+allow hal_gatekeeper_default gatekeeper_efs_file:file create_file_perms;
+allow hal_gatekeeper_default tee_device:chr_file rw_file_perms;
+allow hal_gatekeeper_default tz_device:chr_file rw_file_perms;
+allow hal_gatekeeper_default vendor_data_tzstorage_file:dir create_dir_perms;
+allow hal_gatekeeper_default vendor_data_tzstorage_file:file create_file_perms;
