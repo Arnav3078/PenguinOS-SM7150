@@ -13,4 +13,5 @@ allow hal_keymaster ion_device:chr_file rw_file_perms;
 allow hal_keymint_server ion_device:chr_file r_file_perms;
 allow hal_neuralnetworks_server ion_device:chr_file r_file_perms;
 allow hal_omx_server ion_device:chr_file rw_file_perms;
+allow tee ion_device:chr_file rw_file_perms;
 allow vendor_init ion_device:chr_file setattr;
