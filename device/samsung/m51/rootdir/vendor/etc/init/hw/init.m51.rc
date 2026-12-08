@@ -36,6 +36,9 @@ on boot
 # SSWAP
     write /proc/sys/vm/swappiness 160
 
+# Double Tap to Wake (Samsung sec/tsp)
+    write /sys/class/sec/tsp/cmd "aot_enable,1"
+
 # Performance
     chown radio system /sys/power/cpufreq_min_limit
     chmod 0664 /sys/power/cpufreq_min_limit
